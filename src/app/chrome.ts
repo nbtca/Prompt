@@ -29,12 +29,12 @@ function renderRule(cols: number, glow?: { from: number; to: number }): string {
   const rule = glyph.rule();
   const start = glow ? Math.max(0, glow.from - visualWidth(indent)) : ruleWidth;
   const end = glow ? Math.min(ruleWidth, glow.to - visualWidth(indent)) : ruleWidth;
-  if (start >= end) return indent + c.muted(rule.repeat(ruleWidth));
+  if (start >= end) return indent + c.rule(rule.repeat(ruleWidth));
   return (
     indent +
-    c.muted(rule.repeat(start)) +
+    c.rule(rule.repeat(start)) +
     c.brand(rule.repeat(end - start)) +
-    c.muted(rule.repeat(ruleWidth - end))
+    c.rule(rule.repeat(ruleWidth - end))
   );
 }
 

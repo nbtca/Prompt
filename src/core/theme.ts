@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import { pickIcon } from './icons.js';
+import { blend, isLight, readable, terminalColors, type Rgb } from './palette.js';
 
 const BRAND_STOPS = [
   { at: 0, rgb: [0x12, 0x46, 0x89] },
@@ -36,6 +37,35 @@ export function brandMark(s: string): string {
   return chalk.bold(brandGradient(s));
 }
 
+type Tone = 'hint' | 'muted' | 'rule';
+
+// Share of the foreground mixed over the background, and the contrast each tone must keep.
+const TONES: Record<Tone, { alpha: number; ratio: number }> = {
+  hint: { alpha: 0.72, ratio: 4.5 },
+  muted: { alpha: 0.5, ratio: 3 },
+  rule: { alpha: 0.28, ratio: 1.6 },
+};
+
+let toneCache: { key: string; tones: Record<Tone, Rgb> } | undefined;
+
+function derived(tone: Tone, s: string): string | undefined {
+  const colors = terminalColors();
+  if (!colors || chalk.level < 3) return undefined;
+  const key = `${colors.fg.join()}|${colors.bg.join()}`;
+  if (toneCache?.key !== key) {
+    const make = (name: Tone) =>
+      readable(blend(colors.fg, colors.bg, TONES[name].alpha), colors.bg, TONES[name].ratio);
+    toneCache = { key, tones: { hint: make('hint'), muted: make('muted'), rule: make('rule') } };
+  }
+  return chalk.rgb(...toneCache.tones[tone])(s);
+}
+
+/** True when the terminal reported a light background. */
+export function lightBackground(): boolean {
+  const colors = terminalColors();
+  return colors !== undefined && isLight(colors.bg);
+}
+
 export const c = {
   brand: (s: string) => chalk.hex('#0ea5e9')(s),
   accent: (s: string) => chalk.cyan(s),
@@ -45,7 +75,8 @@ export const c = {
   warn: (s: string) => chalk.yellow(s),
 
   heading: (s: string) => chalk.bold(s),
-  muted: (s: string) => chalk.dim(s),
+  muted: (s: string) => derived('muted', s) ?? chalk.dim(s),
+  rule: (s: string) => derived('rule', s) ?? chalk.dim(s),
   subtle: (s: string) => chalk.gray(s),
 
   label: (s: string) => chalk.bold.cyan(s),
@@ -103,9 +134,10 @@ export const type = {
   heading: (s: string) => chalk.bold(s),
   label: (s: string) => s,
   body: (s: string) => s,
-  hint: (s: string) => s,
+  hint: (s: string) => derived('hint', s) ?? s,
   // A fixed mid-gray rather than SGR dim: some palettes render dim text close to invisible.
-  muted: (s: string) => (chalk.level >= 2 ? chalk.hex('#7c8594')(s) : chalk.gray(s)),
+  muted: (s: string) =>
+    derived('muted', s) ?? (chalk.level >= 2 ? chalk.hex('#7c8594')(s) : chalk.gray(s)),
   active: (s: string) => chalk.bold(c.brand(s)),
   cursor: (s: string) => chalk.bgHex('#0ea5e9').black(s),
 };
