@@ -27,12 +27,14 @@ import { getCapabilities } from '../core/capabilities.js';
 import { animateFor, needsFrame } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
-import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
+import { BUSY_FRAME_MS } from '../core/components/spinner.js';
 import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
 const TAB_GLOW_MS = 240;
+// A load that finishes within this never shows its indicator, so fast pages do not flash.
+const LOADING_GRACE_MS = 400;
 const CTRL_O = '\x0f';
 const CTRL_Z = '\x1a';
 
@@ -55,6 +57,7 @@ export async function runApp(): Promise<void> {
   let jumpedFrom: { view: ViewId; scroll: number } | undefined;
   let searchedFrom: { view: ViewId; scroll: number } | undefined;
   let wasLoading = false;
+  let loadingSince: number | undefined;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
   let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
@@ -151,13 +154,19 @@ export async function runApp(): Promise<void> {
     );
     const activeTab = tabs.find((tab) => tab.id === view);
     const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
+    const loadingNow = active?.isLoading?.() === true;
+    if (!loadingNow) loadingSince = undefined;
+    else loadingSince ??= Date.now();
+    const waiting = loadingSince !== undefined && Date.now() - loadingSince < LOADING_GRACE_MS;
     const body = welcome
       ? welcome.render(cols, ctx.bodyRows)
       : search
         ? search.render(cols, ctx.bodyRows)
         : helpOpen
           ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
-          : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
+          : waiting
+            ? []
+            : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
     const bodyScroll =
       search || helpOpen
         ? search
@@ -166,7 +175,7 @@ export async function runApp(): Promise<void> {
         : active?.capturesInput?.()
           ? Number.MAX_SAFE_INTEGER
           : scroll;
-    const loading = active?.isLoading?.() === true;
+    const loading = loadingNow;
     if (wasLoading && !loading && !helpOpen && !search) startReveal();
     wasLoading = loading;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);
@@ -243,7 +252,7 @@ export async function runApp(): Promise<void> {
       busyTimer = setTimeout(() => {
         busyTimer = undefined;
         render();
-      }, SPINNER_FRAME_MS);
+      }, BUSY_FRAME_MS);
       return;
     }
     if (busy || busyTimer === undefined) return;
