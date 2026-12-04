@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ansi } from '../core/canvas.js';
 import type * as Preferences from '../config/preferences.js';
+import type * as Capabilities from '../core/capabilities.js';
 
 const homeLoad = vi.hoisted(() => vi.fn());
 const dispose = vi.hoisted(() => vi.fn());
@@ -43,6 +44,14 @@ vi.mock('../config/preferences.js', async (importOriginal) => ({
   ...(await importOriginal<typeof Preferences>()),
   needsOnboarding: () => false,
 }));
+
+vi.mock('../core/capabilities.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof Capabilities>();
+  return {
+    ...actual,
+    getCapabilities: () => ({ ...actual.getCapabilities(), reducedMotion: true }),
+  };
+});
 
 const { runApp } = await import('./app.js');
 

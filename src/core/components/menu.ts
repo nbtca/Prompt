@@ -14,6 +14,10 @@ import { t } from '../../i18n/index.js';
 export type MenuKey =
   'up' | 'down' | 'pageUp' | 'pageDown' | 'home' | 'end' | 'enter' | 'cancel' | 'none';
 
+/** Terminals and multiplexers disagree on Home and End; tmux and screen send `[1~`, rxvt sends `[7~`. */
+export const HOME_KEYS: ReadonlySet<string> = new Set(['\x1b[H', '\x1b[1~', '\x1b[7~', '\x1bOH']);
+export const END_KEYS: ReadonlySet<string> = new Set(['\x1b[F', '\x1b[4~', '\x1b[8~', '\x1bOF']);
+
 export function parseKey(data: Buffer | string): MenuKey {
   const s = data.toString();
   switch (s) {
@@ -27,14 +31,8 @@ export function parseKey(data: Buffer | string): MenuKey {
       return 'pageUp';
     case '\x1b[6~':
       return 'pageDown';
-    case '\x1b[H':
-    case '\x1b[1~':
-    case '\x1bOH':
     case 'g':
       return 'home';
-    case '\x1b[F':
-    case '\x1b[4~':
-    case '\x1bOF':
     case 'G':
       return 'end';
     case '\r':
@@ -46,7 +44,7 @@ export function parseKey(data: Buffer | string): MenuKey {
     case 'q':
       return 'cancel';
     default:
-      return 'none';
+      return HOME_KEYS.has(s) ? 'home' : END_KEYS.has(s) ? 'end' : 'none';
   }
 }
 
@@ -169,30 +167,36 @@ export function renderMenuOption(
   selected: boolean,
   columns: MenuColumns = menuColumns([option]),
   cols = Number.POSITIVE_INFINITY,
+  arrival = 1,
 ): string[] {
   const width = normalizedWidth(cols);
   const cursor = glyph.cursor();
   const gap = ' '.repeat(visualWidth(cursor));
-  const marker = selected ? type.active(cursor) : gap;
+  const settling = selected && arrival < 1;
+  const marker = !selected ? gap : settling ? c.brand(cursor) : type.active(cursor);
   const prefixes = [`${space.indent}${marker} `, `${marker} `, marker, ''];
   const prefix = prefixes.find((candidate) => visualWidth(candidate) < width) ?? '';
   const continuation = ' '.repeat(visualWidth(prefix));
   const contentWidth = Math.max(1, bodyEdge(width) - visualWidth(prefix));
   const cells = optionCells(option, columns, contentWidth);
-  const style = selected ? type.active : option.dim ? c.muted : type.body;
+  const style = settling ? c.brand : selected ? type.active : option.dim ? c.muted : type.body;
   const hint = cells.hint ? `  ${type.hint(cells.hint)}` : '';
   const label = style(cells.label);
+  const first =
+    settling && arrival < 0.5 && prefix === prefixes[0]
+      ? `${space.indent.slice(1)}${marker}  `
+      : prefix;
   return wrapAnsiToVisualWidth(`${label}${hint}`, contentWidth).map(
-    (line, index) => `${index === 0 ? prefix : continuation}${line}`,
+    (line, index) => `${index === 0 ? first : continuation}${line}`,
   );
 }
 
-export function renderMenu(state: MenuState, cols = Number.POSITIVE_INFINITY): string {
+export function renderMenu(state: MenuState, cols = Number.POSITIVE_INFINITY, arrival = 1): string {
   const columns = menuColumns(state.options);
   const lines = state.title ? [...renderIndentedText(state.title, cols, type.heading), ''] : [];
 
   state.options.forEach((option, index) => {
-    lines.push(...renderMenuOption(option, index === state.selectedIndex, columns, cols));
+    lines.push(...renderMenuOption(option, index === state.selectedIndex, columns, cols, arrival));
   });
 
   if (state.footer) {

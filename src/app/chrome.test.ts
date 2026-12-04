@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import chalk from 'chalk';
 import { glyph } from '../core/theme.js';
 import {
   captureFooterHint,
@@ -272,5 +273,28 @@ describe('resolveChromeLayout', () => {
     expect(resolveChromeLayout(24)).toEqual({ headerLines: 3, footerLines: 2 });
     expect(resolveChromeLayout(5)).toEqual({ headerLines: 1, footerLines: 1 });
     expect(resolveChromeLayout(1)).toEqual({ headerLines: 0, footerLines: 0 });
+  });
+});
+
+describe('renderHeader tab glow', () => {
+  const tabs = [
+    { id: 'home' as const, title: 'Home' },
+    { id: 'docs' as const, title: 'Docs' },
+  ];
+
+  it('lights the rule only under the active tab', () => {
+    const level = chalk.level;
+    chalk.level = 3;
+    try {
+      const [, line, rule] = renderHeader(tabs, 'docs', 60, 3, undefined, true);
+      const plainTabs = stripAnsi(line ?? '');
+      const from = plainTabs.indexOf('[');
+      const to = plainTabs.indexOf(']') + 1;
+      const lit = (rule ?? '').split('\u001b[38;2;14;165;233m')[1]?.split('\u001b[39m')[0] ?? '';
+      expect(visualWidth(lit)).toBe(to - from);
+      expect(stripAnsi(rule ?? '')).toBe(stripAnsi(renderHeader(tabs, 'docs', 60, 3)[2] ?? ''));
+    } finally {
+      chalk.level = level;
+    }
   });
 });

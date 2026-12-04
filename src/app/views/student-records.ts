@@ -12,6 +12,7 @@ import {
 import { createStudentRecordsClient } from '../../features/student-records-client.js';
 import { t } from '../../i18n/index.js';
 import { ListField, computeMaxVisible, renderListFieldWithContext } from '../fields/list-field.js';
+import { END_KEYS, HOME_KEYS } from '../../core/components/menu.js';
 import { TextField } from '../fields/text-field.js';
 import { fitFooterHint, passiveFooterHint } from '../chrome.js';
 import {
@@ -109,6 +110,10 @@ export class StudentRecordsPanel {
     return this.pending || this.revealProgress() < 1;
   }
 
+  isLoading(): boolean {
+    return this.pending;
+  }
+
   private termKey(): string {
     return termKey(this.term);
   }
@@ -126,6 +131,11 @@ export class StudentRecordsPanel {
   acceptsActions(): boolean {
     return !this.termsField && !this.searchField;
   }
+
+  page(): string {
+    return `${this.kind}|${this.detailIndex ?? ''}`;
+  }
+
   contextPath(): readonly string[] {
     return [
       t().records[this.kind],
@@ -359,8 +369,8 @@ export class StudentRecordsPanel {
     if (key === '\x1b[5~') this.selected = Math.max(0, this.selected - this.pageSize);
     if (key === '\x1b[6~' || key === ' ')
       this.selected = Math.min(last, this.selected + this.pageSize);
-    if (key === '\x1b[H') this.selected = 0;
-    if (key === '\x1b[F') this.selected = last;
+    if (HOME_KEYS.has(key)) this.selected = 0;
+    if (END_KEYS.has(key)) this.selected = last;
     if ((key === '\r' || key === '\n') && count > 0) {
       const index = this.indices()[this.selected];
       this.detailIndex = index;

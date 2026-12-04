@@ -2,7 +2,7 @@ import { c, type, space, glyph, brandMark, bodyEdge, bodyWidth } from '../core/t
 import { pickIcon } from '../core/icons.js';
 import { t } from '../i18n/index.js';
 import type { ViewId } from './keys.js';
-import { clipAnsiToVisualWidth, visualWidth, wrapAnsiWithIndent } from '../core/text.js';
+import { clipAnsiToVisualWidth, stripAnsi, visualWidth, wrapAnsiWithIndent } from '../core/text.js';
 
 export const HEADER_LINES = 3;
 export const FOOTER_LINES = 2;
@@ -22,11 +22,28 @@ export function resolveChromeLayout(rows: number): ChromeLayout {
   return { headerLines: 0, footerLines: 0 };
 }
 
-function renderRule(cols: number): string {
+function renderRule(cols: number, glow?: { from: number; to: number }): string {
   const width = Number.isFinite(cols) ? Math.max(1, Math.floor(cols)) : 80;
   const indent = visualWidth(space.indent) < width ? space.indent : '';
   const ruleWidth = Math.max(1, bodyEdge(width) - visualWidth(indent));
-  return indent + c.muted(glyph.rule().repeat(ruleWidth));
+  const rule = glyph.rule();
+  const start = glow ? Math.max(0, glow.from - visualWidth(indent)) : ruleWidth;
+  const end = glow ? Math.min(ruleWidth, glow.to - visualWidth(indent)) : ruleWidth;
+  if (start >= end) return indent + c.muted(rule.repeat(ruleWidth));
+  return (
+    indent +
+    c.muted(rule.repeat(start)) +
+    c.brand(rule.repeat(end - start)) +
+    c.muted(rule.repeat(ruleWidth - end))
+  );
+}
+
+function activeSpan(tabs: string): { from: number; to: number } | undefined {
+  const plain = stripAnsi(tabs);
+  const open = plain.indexOf('[');
+  const close = plain.indexOf(']', open);
+  if (open < 0 || close < 0) return undefined;
+  return { from: visualWidth(plain.slice(0, open)), to: visualWidth(plain.slice(0, close + 1)) };
 }
 
 function renderTabs(views: { id: ViewId; title: string }[], active: ViewId, cols: number): string {
@@ -96,6 +113,7 @@ export function renderHeader(
   cols: number,
   lineCount: ChromeLayout['headerLines'] = HEADER_LINES,
   contextPath?: readonly string[],
+  glowing = false,
 ): string[] {
   if (lineCount === 0) return [];
   const mark = brandMark('nbtca');
@@ -104,7 +122,7 @@ export function renderHeader(
       ? renderContextPath(contextPath, cols)
       : `${visualWidth(space.indent + mark) <= cols ? space.indent : ''}${mark}`;
   const tabs = renderTabs(views, active, cols);
-  const rule = renderRule(cols);
+  const rule = renderRule(cols, glowing ? activeSpan(tabs) : undefined);
   if (lineCount === 1) return [tabs];
   if (lineCount === 2) return [brand, tabs];
   return [brand, tabs, rule];

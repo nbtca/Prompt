@@ -557,6 +557,16 @@ export const scheduleView = {
     return state.mode === 'loading';
   },
 
+  isLoading(): boolean {
+    if (state.mode === 'records') return recordsPanel?.isLoading() ?? false;
+    return state.mode === 'loading';
+  },
+
+  page(): string {
+    if (state.mode === 'records') return `records|${recordsPanel?.page() ?? ''}`;
+    return `${state.mode}|${state.detailMeeting?.courseName ?? ''}`;
+  },
+
   scrollsBody(): boolean {
     return state.mode === 'records' && !recordsPanel?.capturesPageKeys();
   },

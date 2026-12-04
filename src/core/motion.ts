@@ -19,6 +19,34 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+let animateUntil = 0;
+
+export function animateFor(durationMs: number, now = Date.now()): void {
+  if (getCapabilities().reducedMotion) return;
+  animateUntil = Math.max(animateUntil, now + durationMs);
+}
+
+let settledAt = 0;
+
+/** True until one frame has been drawn after every requested animation ended. */
+export function needsFrame(now = Date.now()): boolean {
+  if (now < animateUntil) return true;
+  if (settledAt >= animateUntil) return false;
+  settledAt = animateUntil;
+  return true;
+}
+
+export function easeOut(
+  startedAt: number | undefined,
+  durationMs: number,
+  now = Date.now(),
+  reduced = getCapabilities().reducedMotion,
+): number {
+  if (startedAt === undefined || reduced) return 1;
+  const t = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+  return 1 - (1 - t) ** 3;
+}
+
 export interface RevealOptions {
   reducedMotion?: boolean;
   stepMs?: number;

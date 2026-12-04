@@ -203,6 +203,29 @@ describe('renderWeekGrid', () => {
     done();
   });
 
+  it('keeps every dated header whole when long course names squeeze the columns', () => {
+    const long = 'Advanced Topics in Distributed Systems';
+    const timetable: Timetable = {
+      term: { academicYear: '2026', semester: '3' },
+      meetings: ([1, 2, 3] as const).map((weekday) =>
+        mk({ courseName: long, weekday, startPeriod: 1, endPeriod: 1, weeks: [1] }),
+      ),
+      unresolvedItems: [],
+      periods,
+      calendarDays: [],
+      warnings: [],
+      fetchedAt: new Date('2026-08-01T00:00:00Z'),
+    };
+    const now = campusDateTime('2026-09-11', '09:00');
+    const lines = stripAnsi(
+      renderTimetableWeekGrid(timetable, 1, now, 120, undefined, '2026-09-07'),
+    ).split('\n');
+    const header = lineAt(lines, 0);
+    for (const day of ['Mon 9/7', 'Fri 9/11*', 'Sun 9/13']) expect(header).toContain(day);
+    expect(lines.every((line) => visualWidth(line) <= 120)).toBe(true);
+    done();
+  });
+
   it('marks the header of the current weekday and no other', () => {
     const out = stripAnsi(renderWeekGrid([], periods, 1, campusDateTime('2026-09-07', '09:00')));
     const headerLine = lineAt(out.split('\n'), 0);

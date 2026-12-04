@@ -39,6 +39,7 @@ import { currentEvents } from '../../features/calendar-query.js';
 import { emptyStateLines, loadingStateLines } from '../../core/components/empty-state.js';
 import type { Calendar } from '@nbtca/nbtcal';
 import { termRecap } from '../../features/term-recap.js';
+import { animateFor, easeOut } from '../../core/motion.js';
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export interface HomeData {
@@ -52,6 +53,7 @@ export interface HomeData {
   eventsLoadFailed?: boolean;
   weekAhead?: { classDays: boolean[]; eventDays?: boolean[] };
   recapReady?: boolean;
+  shownAt?: number;
 }
 
 function wrappedIndentedLines(
@@ -74,8 +76,9 @@ function wrappedRenderedLines(line: string, cols: number): string[] {
 const DAY_MS = 86_400_000;
 const DAY_PROGRESS_WIDTH = 20;
 const GREETING_MIN_ROWS = 20;
+const BAR_GROW_MS = 480;
 
-function renderDayProgress(now: Date, cols: number): string {
+function renderDayProgress(now: Date, cols: number, grown = 1): string {
   const midnight = campusDateTime(campusIsoDate(now), '00:00');
   const fraction = Math.min(1, Math.max(0, (now.getTime() - midnight.getTime()) / DAY_MS));
   const pct = Math.round(fraction * 100);
@@ -96,7 +99,7 @@ function renderDayProgress(now: Date, cols: number): string {
       width - visualWidth(indent) - visualWidth(gap) - visualWidth(percentage),
     ),
   );
-  const filled = Math.round(fraction * barWidth);
+  const filled = Math.round(fraction * grown * barWidth);
   const filledChar = glyph.barFilled();
   const emptyChar = glyph.barEmpty();
   const bar = filledChar.repeat(filled) + emptyChar.repeat(barWidth - filled);
@@ -237,7 +240,7 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
       ? `${trans.timetable.hubToday} ${glyph.sep()} ${trans.almanac[today.name]}`
       : trans.timetable.hubToday;
     lines.push(...panelHeading(todayHeading, cols));
-    lines.push(renderDayProgress(now, cols));
+    lines.push(renderDayProgress(now, cols, easeOut(data.shownAt, BAR_GROW_MS, now.getTime())));
     lines.push(...todayLines(data.schedule, now, cols));
     lines.push('');
   }
@@ -425,6 +428,7 @@ export const homeView = {
     const recap = schedule && termRecap(schedule.timetable, schedule.weekOneMonday, new Date());
     data = {
       loading: true,
+      shownAt: Date.now(),
       schedule,
       ...(recap && recap.progress >= RECAP_READY_PROGRESS ? { recapReady: true } : {}),
       ...(weekAhead ? { weekAhead: { classDays: weekAhead.classDays } } : {}),
@@ -432,6 +436,7 @@ export const homeView = {
     const cached = peekCalendar();
     if (cached) data = { ...data, ...calendarSnapshot(cached, weekAhead) };
     if (ctx.signal?.aborted) return;
+    if (schedule) animateFor(BAR_GROW_MS);
     ctx.rerender();
     void loadTerm(ctx);
 
@@ -458,6 +463,10 @@ export const homeView = {
 
   isBusy(): boolean {
     return data.loading === true;
+  },
+
+  isLoading(): boolean {
+    return data.loading === true && data.eventLines === undefined;
   },
 
   render(ctx: AppContext): string[] {

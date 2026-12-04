@@ -1,3 +1,5 @@
+import { END_KEYS, HOME_KEYS } from '../core/components/menu.js';
+
 export type ViewId = 'home' | 'events' | 'schedule' | 'docs' | 'status' | 'links' | 'settings';
 
 export interface GlobalKeyResult {
@@ -146,8 +148,8 @@ export function routeGlobalKey(
   if (key === '\x1b[6~' || key === ' ') return { scrollBy: 1, handled: true };
   if (key === '\x1b[A') return { scrollLines: -1, handled: true };
   if (key === '\x1b[B') return { scrollLines: 1, handled: true };
-  if (key === '\x1b[H') return { scrollTo: 'top', handled: true };
-  if (key === '\x1b[F') return { scrollTo: 'end', handled: true };
+  if (HOME_KEYS.has(key)) return { scrollTo: 'top', handled: true };
+  if (END_KEYS.has(key)) return { scrollTo: 'end', handled: true };
   if (/^[1-9]$/.test(key)) {
     const idx = Number(key) - 1;
     if (idx < viewIds.length) return switchResult(viewIds[idx]);

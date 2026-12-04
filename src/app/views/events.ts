@@ -265,6 +265,14 @@ export const eventsView = {
   },
 
   isBusy(): boolean {
+    return eventsView.isLoading();
+  },
+
+  page(): string {
+    return state.mode;
+  },
+
+  isLoading(): boolean {
     return state.mode === 'loading';
   },
 

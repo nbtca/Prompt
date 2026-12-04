@@ -21,12 +21,17 @@ import { settingsView } from './views/settings.js';
 import { getAppTabs } from './tabs.js';
 import { renderHelp } from './help.js';
 import { GlobalSearch, type SearchSources } from './search.js';
+import { REVEAL_FRAME_MS, REVEAL_MAX_MS, revealDuration, revealFrame } from './reveal.js';
+import { getCapabilities } from '../core/capabilities.js';
+import { animateFor, needsFrame } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
 import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
 import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
+
+const TAB_GLOW_MS = 360;
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -41,6 +46,10 @@ export async function runApp(): Promise<void> {
   let keyFlushTimer: ReturnType<typeof setTimeout> | undefined;
   let clockTimer: ReturnType<typeof setTimeout> | undefined;
   let busyTimer: ReturnType<typeof setTimeout> | undefined;
+  let frameTimer: ReturnType<typeof setTimeout> | undefined;
+  let revealAt: number | undefined;
+  let tabGlowAt: number | undefined;
+  let wasLoading = false;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
   let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
@@ -100,6 +109,7 @@ export async function runApp(): Promise<void> {
     navigate(id: ViewId, intent?: ViewIntent): void {
       helpOpen = false;
       search = undefined;
+      if (id === view) startReveal();
       switchTo(id);
       if (!intent) return;
       const target = nativeViews[id];
@@ -124,7 +134,16 @@ export async function runApp(): Promise<void> {
     const active = nativeViews[view];
     const tabs = getAppTabs();
     const chrome = resolveChromeLayout(rows);
-    const header = renderHeader(tabs, view, cols, chrome.headerLines, active?.contextPath?.());
+    const glowing = tabGlowAt !== undefined && Date.now() - tabGlowAt < TAB_GLOW_MS;
+    if (!glowing) tabGlowAt = undefined;
+    const header = renderHeader(
+      tabs,
+      view,
+      cols,
+      chrome.headerLines,
+      active?.contextPath?.(),
+      glowing,
+    );
     const activeTab = tabs.find((tab) => tab.id === view);
     const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
     const body = welcome
@@ -142,6 +161,9 @@ export async function runApp(): Promise<void> {
         : active?.capturesInput?.()
           ? Number.MAX_SAFE_INTEGER
           : scroll;
+    const loading = active?.isLoading?.() === true;
+    if (wasLoading && !loading && !helpOpen && !search) startReveal();
+    wasLoading = loading;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);
     lastBody = { length: body.length, height };
     const footer = renderFooter(
@@ -158,11 +180,13 @@ export async function runApp(): Promise<void> {
       chrome.footerLines,
       helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined,
     );
-    const lines = composeFrameLines(header, body, footer, rows, terminalCols, bodyScroll);
+    const frame = composeFrameLines(header, body, footer, rows, terminalCols, bodyScroll);
+    const lines = revealing(frame, header.length, Math.max(header.length, rows - footer.length));
     const patch = diffFrame(painted?.cols === terminalCols ? painted.lines : undefined, lines);
     painted = { cols: terminalCols, lines };
     if (patch) process.stdout.write(patch);
     scheduleBusyTick(active?.isBusy?.() === true);
+    if (needsFrame()) scheduleFrame();
   }
 
   function maxScroll(): number {
@@ -178,6 +202,35 @@ export async function runApp(): Promise<void> {
   function scrollTo(next: number): void {
     scroll = Math.min(Math.max(0, next), maxScroll());
     render();
+  }
+
+  function startReveal(): void {
+    if (getCapabilities().reducedMotion) return;
+    revealAt = Date.now();
+    animateFor(REVEAL_MAX_MS);
+  }
+
+  function revealing(frame: string[], start: number, end: number): string[] {
+    if (revealAt === undefined) return frame;
+    const elapsed = Date.now() - revealAt;
+    if (elapsed >= revealDuration(end - start)) {
+      revealAt = undefined;
+      return frame;
+    }
+    return revealFrame(frame, start, end, elapsed, ' '.repeat(terminalSize().cols));
+  }
+
+  function handleViewKey(target: View, key: string): void {
+    const before = target.page?.();
+    target.handleKey?.(key, ctx);
+    if (target.page?.() !== before && target.isLoading?.() !== true) startReveal();
+  }
+
+  function scheduleFrame(): void {
+    frameTimer ??= setTimeout(() => {
+      frameTimer = undefined;
+      render();
+    }, REVEAL_FRAME_MS);
   }
 
   function scheduleBusyTick(busy: boolean): void {
@@ -214,7 +267,7 @@ export async function runApp(): Promise<void> {
     }
     const active = nativeViews[view];
     if (active?.capturesInput?.() && key !== '\x1b') {
-      active.handleKey?.(key, ctx);
+      handleViewKey(active, key);
       render();
       return;
     }
@@ -225,6 +278,7 @@ export async function runApp(): Promise<void> {
     if (key === '?' || (helpOpen && key === '\x1b')) {
       helpOpen = !helpOpen;
       scroll = 0;
+      startReveal();
       render();
       return;
     }
@@ -240,12 +294,11 @@ export async function runApp(): Promise<void> {
     if (g.back) {
       if (active?.handleBack?.(ctx)) {
         scroll = 0; // the new sub-view's content height has nothing to do with the old one's
+        startReveal();
         render();
         return;
       }
-      view = 'home';
-      loadView('home');
-      render();
+      switchTo('home');
       return;
     }
     if (g.switchTo) {
@@ -259,7 +312,7 @@ export async function runApp(): Promise<void> {
       return;
     }
     if ((g.scrollBy || active?.scrollsBody?.()) && scrollBody(g)) return;
-    active?.handleKey?.(key, ctx);
+    if (active) handleViewKey(active, key);
     render();
   }
 
@@ -272,6 +325,7 @@ export async function runApp(): Promise<void> {
   function openSearch(): void {
     helpOpen = false;
     search = new GlobalSearch(searchSources);
+    startReveal();
     setVimKeysActive(false);
     render();
   }
@@ -283,6 +337,7 @@ export async function runApp(): Promise<void> {
 
   function handleSearchKey(key: string): void {
     if (!search) return;
+    const typing = search.typing;
     const outcome =
       key === '\x1b' && search.back() ? undefined : search.handleKey(key, ctx.bodyRows);
     if (outcome === 'close') {
@@ -295,6 +350,7 @@ export async function runApp(): Promise<void> {
       ctx.navigate(outcome.target.view, outcome.target.intent);
       return;
     }
+    if (typing && !search.typing) startReveal();
     // j/k type letters into the query but move through the results.
     setVimKeysActive(!search.typing);
     render();
@@ -397,6 +453,13 @@ export async function runApp(): Promise<void> {
 
   function switchTo(id: ViewId): void {
     scroll = 0;
+    if (id !== view) {
+      startReveal();
+      if (!getCapabilities().reducedMotion) {
+        tabGlowAt = Date.now();
+        animateFor(TAB_GLOW_MS);
+      }
+    }
     view = id;
     loadView(id);
     render();
@@ -453,6 +516,9 @@ export async function runApp(): Promise<void> {
       clockTimer = undefined;
     }
     scheduleBusyTick(false);
+    clearTimeout(frameTimer);
+    frameTimer = undefined;
+    revealAt = undefined;
     try {
       leave();
     } finally {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import chalk from 'chalk';
-import { parseKey, nextIndex, renderMenu, runMenu } from './menu.js';
+import { parseKey, nextIndex, renderMenu, renderMenuOption, runMenu } from './menu.js';
 import { stripAnsi, visualWidth } from '../text.js';
 import { resetIconCache } from '../icons.js';
 
@@ -253,5 +253,33 @@ describe('renderMenu width', () => {
       .filter(Boolean);
     expect(lines.length).toBeGreaterThan(2);
     for (const line of lines) expect(visualWidth(line)).toBeLessThanOrEqual(77);
+  });
+});
+
+describe('renderMenuOption arrival', () => {
+  const option = { value: 'a', label: 'Alpha' };
+
+  it('starts the cursor one cell left and settles it in place', () => {
+    process.env['NBTCA_ICON_MODE'] = 'unicode';
+    resetIconCache();
+    const settled = stripAnsi(renderMenuOption(option, true)[0] ?? '');
+    const early = stripAnsi(renderMenuOption(option, true, undefined, undefined, 0.2)[0] ?? '');
+    const late = stripAnsi(renderMenuOption(option, true, undefined, undefined, 0.8)[0] ?? '');
+    expect(settled).toBe('   → Alpha');
+    expect(early).toBe('  →  Alpha');
+    expect(late).toBe(settled);
+  });
+
+  it('keeps the label in place while the cursor moves', () => {
+    const early = stripAnsi(renderMenuOption(option, true, undefined, undefined, 0)[0] ?? '');
+    expect(early.indexOf('Alpha')).toBe(
+      stripAnsi(renderMenuOption(option, true)[0] ?? '').indexOf('Alpha'),
+    );
+  });
+
+  it('draws unselected rows the same at any arrival', () => {
+    expect(renderMenuOption(option, false, undefined, undefined, 0)).toEqual(
+      renderMenuOption(option, false),
+    );
   });
 });
