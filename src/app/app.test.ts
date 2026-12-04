@@ -161,6 +161,27 @@ describe('runApp terminal lifecycle', () => {
     expect(writtenOutput().split(ansi.leaveAlt)).toHaveLength(2);
   });
 
+  it('turns paste and focus reporting on while running and off on exit', async () => {
+    const running = runApp();
+    process.stdin.emit('data', Buffer.from('q'));
+    await running;
+    const output = writtenOutput();
+    expect(output.indexOf(ansi.pasteOn)).toBeLessThan(output.indexOf(ansi.pasteOff));
+    expect(output.indexOf(ansi.focusOn)).toBeLessThan(output.indexOf(ansi.focusOff));
+  });
+
+  it('stays open on Esc at Home and ignores focus reports', async () => {
+    const running = runApp();
+    process.stdin.emit('data', Buffer.from('\x1b[O'));
+    process.stdin.emit('data', Buffer.from('\x1b[I'));
+    process.stdin.emit('data', Buffer.from('\x1b'));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(signal?.aborted).toBe(false);
+    process.stdin.emit('data', Buffer.from('q'));
+    await running;
+    expect(signal?.aborted).toBe(true);
+  });
+
   it('wraps every frame in synchronized output so terminals never paint half of one', async () => {
     const running = runApp();
     process.stdin.emit('data', Buffer.from('q'));

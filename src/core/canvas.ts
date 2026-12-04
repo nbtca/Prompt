@@ -15,6 +15,8 @@ export const ansi = {
   cursorToRow: (row: number): string => `${CSI}${row};1H`,
   clearAll: `${CSI}2J`,
   pasteOn: `${CSI}?2004h`,
+  focusOn: `${CSI}?1004h`,
+  focusOff: `${CSI}?1004l`,
   pasteOff: `${CSI}?2004l`,
   pushTitle: `${CSI}22;0t`,
   // Terminals without a title stack ignore the pop, so clear the title first.

@@ -44,6 +44,8 @@ const TAB_GLOW_MS = 240;
 const LOADING_GRACE_MS = 400;
 const CTRL_O = '\x0f';
 const CTRL_Z = '\x1a';
+const FOCUS_IN = '\x1b[I';
+const FOCUS_OUT = '\x1b[O';
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -65,6 +67,7 @@ export async function runApp(): Promise<void> {
   let searchedFrom: { view: ViewId; scroll: number } | undefined;
   let wasLoading = false;
   let loadingSince: number | undefined;
+  let focused = true;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
   let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
@@ -212,8 +215,9 @@ export async function runApp(): Promise<void> {
     const patch = diffFrame(painted?.cols === terminalCols ? painted.lines : undefined, lines);
     painted = { cols: terminalCols, lines };
     if (patch) process.stdout.write(ansi.beginSync + patch + ansi.endSync);
-    scheduleBusyTick(active?.isBusy?.() === true);
-    if (needsFrame()) scheduleFrame();
+    // Nobody is watching an unfocused window, so it waits for focus instead of animating.
+    scheduleBusyTick(focused && active?.isBusy?.() === true);
+    if (focused && needsFrame()) scheduleFrame();
   }
 
   function maxScroll(): number {
@@ -281,6 +285,14 @@ export async function runApp(): Promise<void> {
     } // Ctrl-C always quits, even mid-capture.
     if (key === CTRL_Z && process.platform !== 'win32') {
       suspendToShell();
+      return;
+    }
+    if (key === FOCUS_IN || key === FOCUS_OUT) {
+      focused = key === FOCUS_IN;
+      if (focused) {
+        updateTitle();
+        render();
+      }
       return;
     }
     const pasted = pastedText(key);
@@ -501,7 +513,9 @@ export async function runApp(): Promise<void> {
     keyDecoder.reset();
     ensureCursorRestored();
     try {
-      process.stdout.write(ansi.enterAlt + ansi.hideCursor + ansi.pasteOn + ansi.pushTitle);
+      process.stdout.write(
+        ansi.enterAlt + ansi.hideCursor + ansi.pasteOn + ansi.focusOn + ansi.pushTitle,
+      );
       title = undefined;
       updateTitle();
       if (process.stdin.isTTY) process.stdin.setRawMode(true);
@@ -520,7 +534,9 @@ export async function runApp(): Promise<void> {
     keyDecoder.reset();
     process.stdin.removeListener('data', onKey);
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
-    process.stdout.write(ansi.popTitle + ansi.pasteOff + ansi.showCursor + ansi.leaveAlt);
+    process.stdout.write(
+      ansi.popTitle + ansi.focusOff + ansi.pasteOff + ansi.showCursor + ansi.leaveAlt,
+    );
     process.stdin.pause();
   }
 
