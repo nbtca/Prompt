@@ -31,6 +31,9 @@ import type { AcademicWindow, OnBreak } from '@nbtca/nbtcal';
 import type { GridCursor } from './schedule-grid-cursor.js';
 import { renderRecapCard, type RecapCard } from './term-recap-render.js';
 import { courseProgress } from '../../features/course-progress.js';
+import { peekSchoolCalendar } from '../../features/calendar.js';
+import { schoolDays, type SchoolDays } from '../../features/school-days.js';
+import type { StudentExam } from '@nbtca/nbtcal/academic';
 import type { TermRecap } from '../../features/term-recap.js';
 import { getCapabilities } from '../../core/capabilities.js';
 import {
@@ -40,7 +43,7 @@ import {
   visualWidth,
   wrapAnsiWithIndent,
 } from '../../core/text.js';
-import { isoDayDifference } from '../../core/calendar-day.js';
+import { addLocalDays, isoDayDifference, parseLocalMonday } from '../../core/calendar-day.js';
 import { loadingLines } from '../../core/components/spinner.js';
 import { loadingStateLines } from '../../core/components/empty-state.js';
 import { offlineNotice } from '../chrome.js';
@@ -83,6 +86,8 @@ export interface ScheduleViewState {
   gridCursor?: GridCursor;
   detailMeeting?: TimetableMeeting;
   detailFrom?: 'hub' | 'week';
+  /** This term's exams, once fetched in the background for the detail page. */
+  exams?: readonly StudentExam[];
   /** The week shown by the full grid; the current week when unset. */
   viewWeek?: number;
   recap?: { recap: TermRecap; cards: RecapCard[]; index: number; shownAt: number };
@@ -544,6 +549,23 @@ function renderPublicBody(
     : lines;
 }
 
+const TERM_SPAN_DAYS = 26 * 7;
+
+function termSchoolDays(weekOne: string): SchoolDays | undefined {
+  const calendar = peekSchoolCalendar();
+  if (!calendar) return undefined;
+  const start = parseLocalMonday(weekOne);
+  return schoolDays(calendar, start, addLocalDays(start, TERM_SPAN_DAYS));
+}
+
+function examFor(
+  exams: readonly StudentExam[] | undefined,
+  courseName: string,
+): StudentExam | undefined {
+  const matches = exams?.filter((exam) => exam.courseName === courseName) ?? [];
+  return matches.find((exam) => exam.start) ?? matches[0];
+}
+
 export function renderSchedule(
   state: ScheduleViewState,
   now: Date,
@@ -632,8 +654,15 @@ export function renderSchedule(
             state.timetable.periods,
             cols,
             state.weekOne
-              ? courseProgress(state.timetable, state.weekOne, state.detailMeeting, now)
+              ? courseProgress(
+                  state.timetable,
+                  state.weekOne,
+                  state.detailMeeting,
+                  now,
+                  termSchoolDays(state.weekOne),
+                )
               : undefined,
+            examFor(state.exams, state.detailMeeting.courseName),
           ).split('\n')
         : [hint(trans.timetable.genericError)];
     case 'error':

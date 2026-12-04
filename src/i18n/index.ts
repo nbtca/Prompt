@@ -397,6 +397,16 @@ export interface Translations {
     detailToday: string;
     detailTomorrow: string;
     detailAlso: string;
+    detailLegendHeld: string;
+    detailLegendNow: string;
+    detailLegendAhead: string;
+    detailLegendOff: string;
+    detailCancelled: string;
+    detailMoved: string;
+    detailMovedValue: string;
+    detailExam: string;
+    detailKindPractice: string;
+    detailKindOther: string;
     detailWeeksValue: string;
     untimedNote: string;
     weekNext: string;
