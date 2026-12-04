@@ -1,12 +1,12 @@
 import { emblemLines } from '../core/logo.js';
-import { padEndV, stripAnsi, visualWidth } from '../core/text.js';
+import { padEndV, visualWidth } from '../core/text.js';
 import chalk from 'chalk';
 import { pictureMode, renderBitmap, type Bitmap } from '../core/pixel-art.js';
 import { mountainScene, scaleBitmap, shelfScene, skyScene } from '../art/scene.js';
 import { starMapScene, type EventStar } from '../art/star-map.js';
 import { teaCup } from '../art/motifs.js';
 import { gasGiantLines, moonLines, planetSize } from '../art/planet.js';
-import { space, type } from '../core/theme.js';
+import { space } from '../core/theme.js';
 import type { Decoration } from '../config/preferences.js';
 import type { ViewId } from './keys.js';
 
@@ -90,27 +90,15 @@ function compact(spec: AmbientSpec, cols: number, rows: number, now: Date): stri
   return factor >= 2 ? renderBitmap(scaleBitmap(spec.icon, factor)) : undefined;
 }
 
-/** Pages whose pictures are only decoration around a menu, drawn quietly so the menu stays first. */
-const QUIET_VIEWS: ReadonlySet<ViewId> = new Set(['docs', 'settings']);
-
-export interface AmbientPlan {
-  spec: AmbientSpec;
-  muted: boolean;
-}
-
 /** Applies the decoration preference to the picture a page asks for. */
 export function planAmbient(
   view: ViewId,
   spec: AmbientSpec | undefined,
   decoration: Decoration,
-): AmbientPlan | undefined {
+): AmbientSpec | undefined {
   if (!spec || decoration === 'off') return undefined;
   if (decoration === 'home' && view !== 'home') return undefined;
-  return { spec, muted: QUIET_VIEWS.has(view) };
-}
-
-function quiet(lines: string[]): string[] {
-  return lines.map((line) => type.muted(stripAnsi(line)));
+  return spec;
 }
 
 /**
@@ -123,10 +111,8 @@ export function withAmbient(
   cols: number,
   bodyRows: number,
   now = new Date(),
-  muted = false,
 ): string[] {
   if (!spec || !Number.isFinite(cols) || !Number.isFinite(bodyRows)) return [...body];
-  const tone = (lines: string[]): string[] => (muted ? quiet(lines) : lines);
   const indent = visualWidth(space.indent);
   const rows = Math.floor(bodyRows);
 
@@ -134,17 +120,16 @@ export function withAmbient(
   const below = rows - body.length - 1 - legend.length;
   const panorama = scene(spec, cols - indent * 2, below, now);
   if (panorama && below >= MIN_PANORAMA_ROWS) {
-    return [...body, '', ...tone(panorama).map((line) => space.indent + line), ...legend];
+    return [...body, '', ...panorama.map((line) => space.indent + line), ...legend];
   }
 
   const contentWidth = Math.max(0, ...body.map(visualWidth));
   const width = cols - contentWidth - GAP - indent;
   const side = Math.min(rows - 1, Math.round(Math.min(width, MAX_COLS) * 0.55));
-  const picture =
+  const art =
     (spec.kind === 'stars' ? undefined : scene(spec, width, side, now)) ??
     compact(spec, width, rows - 1, now);
-  if (!picture) return [...body];
-  const art = tone(picture);
+  if (!art) return [...body];
 
   return Array.from({ length: Math.max(body.length, art.length) }, (_, index) => {
     const left = body[index] ?? '';

@@ -137,14 +137,7 @@ export async function runApp(): Promise<void> {
         ? search.render(cols, ctx.bodyRows)
         : helpOpen
           ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
-          : withAmbient(
-              active?.render(ctx) ?? [],
-              plan?.spec,
-              cols,
-              ctx.bodyRows,
-              undefined,
-              plan?.muted,
-            );
+          : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
     const bodyScroll =
       search || helpOpen
         ? search
