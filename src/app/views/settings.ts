@@ -117,6 +117,10 @@ export const settingsView = {
     return state.mode === 'menu' ? { kind: 'emblem' } : undefined;
   },
 
+  page(): string {
+    return state.mode;
+  },
+
   capturesInput(): boolean {
     return false;
   },

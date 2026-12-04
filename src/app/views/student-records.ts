@@ -131,6 +131,11 @@ export class StudentRecordsPanel {
   acceptsActions(): boolean {
     return !this.termsField && !this.searchField;
   }
+
+  page(): string {
+    return `${this.kind}|${this.detailIndex ?? ''}`;
+  }
+
   contextPath(): readonly string[] {
     return [
       t().records[this.kind],

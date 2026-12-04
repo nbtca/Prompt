@@ -627,6 +627,10 @@ export const docsView = {
     return docsView.isLoading();
   },
 
+  page(): string {
+    return [state.mode, currentSectionKey, currentArchivedGroupKey, readerCurrentPath].join('|');
+  },
+
   isLoading(): boolean {
     return (
       state.mode === 'loading' || state.mode === 'searchLoading' || state.mode === 'readerLoading'

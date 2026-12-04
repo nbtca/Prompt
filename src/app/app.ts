@@ -23,7 +23,6 @@ import { renderHelp } from './help.js';
 import { GlobalSearch, type SearchSources } from './search.js';
 import { REVEAL_FRAME_MS, revealDuration, revealFrame } from './reveal.js';
 import { getCapabilities } from '../core/capabilities.js';
-import { stripAnsi } from '../core/text.js';
 import { animateFor, isAnimating } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
@@ -33,7 +32,6 @@ import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
 const TAB_GLOW_MS = 360;
-const PAGE_KEYS: ReadonlySet<string> = new Set(['\r', '\n', '\x1b']);
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -51,8 +49,6 @@ export async function runApp(): Promise<void> {
   let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let revealAt: number | undefined;
   let tabGlowAt: number | undefined;
-  let heading = '';
-  let followPage = false;
   let wasLoading = false;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
@@ -113,7 +109,7 @@ export async function runApp(): Promise<void> {
     navigate(id: ViewId, intent?: ViewIntent): void {
       helpOpen = false;
       search = undefined;
-      startReveal();
+      if (id === view) startReveal();
       switchTo(id);
       if (!intent) return;
       const target = nativeViews[id];
@@ -165,17 +161,9 @@ export async function runApp(): Promise<void> {
         : active?.capturesInput?.()
           ? Number.MAX_SAFE_INTEGER
           : scroll;
-    const nextHeading = stripAnsi(body.find((line) => line.trim()) ?? '').trim();
     const loading = active?.isLoading?.() === true;
-    if (
-      (followPage && nextHeading !== heading) ||
-      (wasLoading && !loading && !helpOpen && !search)
-    ) {
-      startReveal();
-    }
+    if (wasLoading && !loading && !helpOpen && !search) startReveal();
     wasLoading = loading;
-    followPage = false;
-    heading = nextHeading;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);
     lastBody = { length: body.length, height };
     const footer = renderFooter(
@@ -304,10 +292,7 @@ export async function runApp(): Promise<void> {
         render();
         return;
       }
-      view = 'home';
-      loadView('home');
-      startReveal();
-      render();
+      switchTo('home');
       return;
     }
     if (g.switchTo) {
@@ -321,8 +306,9 @@ export async function runApp(): Promise<void> {
       return;
     }
     if ((g.scrollBy || active?.scrollsBody?.()) && scrollBody(g)) return;
-    followPage = PAGE_KEYS.has(key);
+    const before = active?.page?.();
     active?.handleKey?.(key, ctx);
+    if (active?.page?.() !== before) startReveal();
     render();
   }
 

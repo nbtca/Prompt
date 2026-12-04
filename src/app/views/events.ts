@@ -268,6 +268,10 @@ export const eventsView = {
     return state.mode === 'loading';
   },
 
+  page(): string {
+    return `${state.mode}|${state.heatmapCursor ?? ''}`;
+  },
+
   isLoading(): boolean {
     return state.mode === 'loading';
   },

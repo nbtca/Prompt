@@ -44,6 +44,8 @@ export interface View {
   isBusy?(): boolean;
   /** Waiting for content, as opposed to `isBusy`, which also covers a running animation. */
   isLoading?(): boolean;
+  /** Names the sub-page on show, so the client can tell when Enter opened a new one. */
+  page?(): string;
   /** The body is a plain scrollable document right now, with no cursor of its own. */
   scrollsBody?(): boolean;
   capturesInput?(): boolean;
