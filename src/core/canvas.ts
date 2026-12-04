@@ -9,6 +9,9 @@ export const ansi = {
   enterAlt: `${CSI}?1049h`,
   leaveAlt: `${CSI}?1049l`,
   home: `${CSI}H`,
+  // Mode 2026 holds the frame until it is whole; terminals without it ignore both.
+  beginSync: `${CSI}?2026h`,
+  endSync: `${CSI}?2026l`,
   cursorToRow: (row: number): string => `${CSI}${row};1H`,
   clearAll: `${CSI}2J`,
   pushTitle: `${CSI}22;0t`,

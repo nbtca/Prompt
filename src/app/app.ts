@@ -184,7 +184,7 @@ export async function runApp(): Promise<void> {
     const lines = revealing(frame, header.length, Math.max(header.length, rows - footer.length));
     const patch = diffFrame(painted?.cols === terminalCols ? painted.lines : undefined, lines);
     painted = { cols: terminalCols, lines };
-    if (patch) process.stdout.write(patch);
+    if (patch) process.stdout.write(ansi.beginSync + patch + ansi.endSync);
     scheduleBusyTick(active?.isBusy?.() === true);
     if (needsFrame()) scheduleFrame();
   }
