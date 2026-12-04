@@ -2,7 +2,7 @@ import { stripAnsi } from '../core/text.js';
 import { type } from '../core/theme.js';
 
 export const REVEAL_FRAME_MS = 16;
-const REVEAL_MAX_MS = 160;
+export const REVEAL_MAX_MS = 160;
 const ROW_MS = 8;
 const SOFT_ROWS = 3;
 

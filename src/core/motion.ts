@@ -26,8 +26,14 @@ export function animateFor(durationMs: number, now = Date.now()): void {
   animateUntil = Math.max(animateUntil, now + durationMs);
 }
 
-export function isAnimating(now = Date.now()): boolean {
-  return now < animateUntil;
+let settledAt = 0;
+
+/** True until one frame has been drawn after every requested animation ended. */
+export function needsFrame(now = Date.now()): boolean {
+  if (now < animateUntil) return true;
+  if (settledAt >= animateUntil) return false;
+  settledAt = animateUntil;
+  return true;
 }
 
 export function easeOut(

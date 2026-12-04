@@ -436,7 +436,7 @@ export const homeView = {
     const cached = peekCalendar();
     if (cached) data = { ...data, ...calendarSnapshot(cached, weekAhead) };
     if (ctx.signal?.aborted) return;
-    animateFor(BAR_GROW_MS);
+    if (schedule) animateFor(BAR_GROW_MS);
     ctx.rerender();
     void loadTerm(ctx);
 

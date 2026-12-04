@@ -21,9 +21,9 @@ import { settingsView } from './views/settings.js';
 import { getAppTabs } from './tabs.js';
 import { renderHelp } from './help.js';
 import { GlobalSearch, type SearchSources } from './search.js';
-import { REVEAL_FRAME_MS, revealDuration, revealFrame } from './reveal.js';
+import { REVEAL_FRAME_MS, REVEAL_MAX_MS, revealDuration, revealFrame } from './reveal.js';
 import { getCapabilities } from '../core/capabilities.js';
-import { animateFor, isAnimating } from '../core/motion.js';
+import { animateFor, needsFrame } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
 import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
@@ -186,7 +186,7 @@ export async function runApp(): Promise<void> {
     painted = { cols: terminalCols, lines };
     if (patch) process.stdout.write(patch);
     scheduleBusyTick(active?.isBusy?.() === true);
-    if (isAnimating()) scheduleFrame();
+    if (needsFrame()) scheduleFrame();
   }
 
   function maxScroll(): number {
@@ -207,6 +207,7 @@ export async function runApp(): Promise<void> {
   function startReveal(): void {
     if (getCapabilities().reducedMotion) return;
     revealAt = Date.now();
+    animateFor(REVEAL_MAX_MS);
   }
 
   function revealing(frame: string[], start: number, end: number): string[] {
@@ -216,8 +217,13 @@ export async function runApp(): Promise<void> {
       revealAt = undefined;
       return frame;
     }
-    scheduleFrame();
     return revealFrame(frame, start, end, elapsed, ' '.repeat(terminalSize().cols));
+  }
+
+  function handleViewKey(target: View, key: string): void {
+    const before = target.page?.();
+    target.handleKey?.(key, ctx);
+    if (target.page?.() !== before && target.isLoading?.() !== true) startReveal();
   }
 
   function scheduleFrame(): void {
@@ -261,7 +267,7 @@ export async function runApp(): Promise<void> {
     }
     const active = nativeViews[view];
     if (active?.capturesInput?.() && key !== '\x1b') {
-      active.handleKey?.(key, ctx);
+      handleViewKey(active, key);
       render();
       return;
     }
@@ -306,9 +312,7 @@ export async function runApp(): Promise<void> {
       return;
     }
     if ((g.scrollBy || active?.scrollsBody?.()) && scrollBody(g)) return;
-    const before = active?.page?.();
-    active?.handleKey?.(key, ctx);
-    if (active?.page?.() !== before) startReveal();
+    if (active) handleViewKey(active, key);
     render();
   }
 

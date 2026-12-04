@@ -265,11 +265,11 @@ export const eventsView = {
   },
 
   isBusy(): boolean {
-    return state.mode === 'loading';
+    return eventsView.isLoading();
   },
 
   page(): string {
-    return `${state.mode}|${state.heatmapCursor ?? ''}`;
+    return state.mode;
   },
 
   isLoading(): boolean {
