@@ -260,6 +260,7 @@ export interface Translations {
   search: typeof englishTranslationSchema.search;
   welcome: typeof englishTranslationSchema.welcome;
   today: typeof englishTranslationSchema.today;
+  remind: typeof englishTranslationSchema.remind;
   timetable: {
     homeLoginKey: string;
     homeLoginKeyCompact: string;
@@ -540,6 +541,7 @@ export interface Translations {
     requiresTtyHint: string;
     cmdPrompt: string;
     cmdToday: string;
+    cmdRemind: string;
     flagShell: string;
   };
   prompt: {

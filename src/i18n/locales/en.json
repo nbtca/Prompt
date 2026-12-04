@@ -617,6 +617,7 @@
     "requiresTtyHint": "Use `nbtca --help` for command mode.",
     "cmdPrompt": "Print the current or next class for a shell prompt",
     "cmdToday": "Classes and events left today",
+    "cmdRemind": "Keep running and remind you before classes and events",
     "flagShell": "Print the setup line for fish, zsh, bash, or tmux"
   },
   "prompt": {
@@ -641,6 +642,13 @@
     "allDay": "All day",
     "now": "· now",
     "empty": "Nothing left today"
+  },
+  "remind": {
+    "watching": "Reminding you {minutes} minutes before each class and event. Press Ctrl+C to stop.",
+    "classTitle": "Class soon",
+    "eventTitle": "Event soon",
+    "body": "{what} starts at {time}, in {minutes} min",
+    "invalidBefore": "--before needs a whole number of minutes from 1 to 120."
   },
   "welcome": {
     "title": "Welcome to NBTCA Prompt",

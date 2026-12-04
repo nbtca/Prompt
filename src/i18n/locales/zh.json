@@ -617,6 +617,7 @@
     "requiresTtyHint": "使用 `nbtca --help` 查看命令模式。",
     "cmdPrompt": "为 shell 提示符输出正在上或即将开始的课",
     "cmdToday": "今天还剩的课和活动",
+    "cmdRemind": "保持运行，在上课和活动开始前提醒",
     "flagShell": "输出接入 fish、zsh、bash 或 tmux 的配置"
   },
   "prompt": {
@@ -641,6 +642,13 @@
     "allDay": "全天",
     "now": "· 进行中",
     "empty": "今天没有剩下的课和活动"
+  },
+  "remind": {
+    "watching": "开始提醒：上课和活动开始前 {minutes} 分钟通知你。按 Ctrl+C 停止。",
+    "classTitle": "上课提醒",
+    "eventTitle": "活动提醒",
+    "body": "{what}，{time} 开始，还有 {minutes} 分钟",
+    "invalidBefore": "--before 需要 1 到 120 之间的整数分钟。"
   },
   "welcome": {
     "title": "欢迎使用 NBTCA Prompt",

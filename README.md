@@ -78,6 +78,7 @@ subject to the local cache's 4 MiB size limit.
 nbtca events [--today|--week|--month] [--search=<q>] [--json]
 nbtca events --subscribe [--open]
 nbtca today [--json]
+nbtca remind [--before=<minutes>]
 nbtca schedule login|terms|export|logout
 nbtca exams [--term=2025-2] [--json] [--one-shot]
 nbtca exams --output=exams.ics [--term=2025-2]
@@ -117,6 +118,16 @@ module owns academic queries, parsing, calendar conversion and ICS serialization
 
 Prompt never stores your password. A saved campus session gets user-only file
 permissions. See [SECURITY.md](SECURITY.md).
+
+## Reminders
+
+`nbtca remind` stays running and reminds you before each class and club event
+today, 10 minutes ahead by default. Change the lead with `--before=5`. Each
+reminder prints a line, rings the bell, and asks the terminal for a desktop
+notification. iTerm2, WezTerm, Ghostty, Kitty, Windows Terminal, GNOME
+Terminal, and foot show one. Inside tmux, run `tmux set -g allow-passthrough
+on` first. Like `nbtca today`, it reads the saved timetable and events feed,
+and it refreshes the feed every 30 minutes.
 
 ## Shell prompt
 
