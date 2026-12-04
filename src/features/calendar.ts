@@ -36,7 +36,12 @@ import {
   formatDuration,
   pastYearRange,
 } from './calendar-query.js';
-import { loadFeedCache, saveFeedCache, touchFeedCache } from './calendar-store.js';
+import {
+  feedCacheCheckedAt,
+  loadFeedCache,
+  saveFeedCache,
+  touchFeedCache,
+} from './calendar-store.js';
 import { writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 
@@ -215,7 +220,7 @@ function feedLoader(url: string | undefined, name: string) {
     }
   }
 
-  return { peek, load, loadOrCache };
+  return { peek, load, loadOrCache, checkedAt: () => feedCacheCheckedAt(name) };
 }
 
 const eventsFeed = feedLoader(undefined, 'calendar-feed');
@@ -225,6 +230,7 @@ export const peekCalendar = eventsFeed.peek;
 export const loadCalendarOrThrow = eventsFeed.load;
 export const loadCalendarOrCache = eventsFeed.loadOrCache;
 export const loadSchoolCalendarOrCache = schoolFeed.loadOrCache;
+export const calendarCheckedAt = eventsFeed.checkedAt;
 
 /** Full-width brackets already carry their own spacing; a half-width space beside one reads as a double gap. */
 export function tidyCjkSpacing(text: string): string {

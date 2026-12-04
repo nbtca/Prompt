@@ -9,7 +9,9 @@
     "current": "当前",
     "moreAbove": "上方还有 {count} 项",
     "moreBelow": "下方还有 {count} 项",
-    "offline": "无法刷新，显示上次获取的内容"
+    "offline": "无法刷新，显示上次获取的内容",
+    "offlineSince": "无法刷新，显示{age}获取的内容",
+    "justNow": "刚才"
   },
   "almanac": {
     "chunfen": "春分",

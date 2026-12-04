@@ -22,6 +22,7 @@ import {
   renderEventBrief,
   renderCountdownBanner,
   type Event,
+  calendarCheckedAt,
 } from '../../features/calendar.js';
 import { weekdayShortLabel } from '../../features/schedule-render.js';
 import type { View, AppContext } from '../view.js';
@@ -51,6 +52,7 @@ export interface HomeData {
   eventLines?: string[];
   nextEvent?: Event;
   eventsLoadFailed?: boolean;
+  eventsCheckedAt?: Date;
   weekAhead?: { classDays: boolean[]; eventDays?: boolean[] };
   recapReady?: boolean;
   shownAt?: number;
@@ -198,7 +200,7 @@ export function homeStatusLine(data: HomeData, now: Date): string {
 export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80): string[] {
   const trans = t();
   const eventsStale = data.eventsLoadFailed === true && (data.eventLines?.length ?? 0) > 0;
-  const lines: string[] = eventsStale ? offlineNotice(cols) : [];
+  const lines: string[] = eventsStale ? offlineNotice(cols, data.eventsCheckedAt) : [];
   if (bodyRows >= GREETING_MIN_ROWS) {
     lines.push(...wrappedIndentedLines(homeStatusLine(data, now), cols, type.muted), '');
   }
@@ -446,7 +448,12 @@ export const homeView = {
       data = { ...data, ...calendarSnapshot(cal, weekAhead) };
     } catch {
       if (ctx.signal?.aborted) return;
-      data = { ...data, eventsLoadFailed: true };
+      const checkedAt = calendarCheckedAt();
+      data = {
+        ...data,
+        eventsLoadFailed: true,
+        ...(checkedAt ? { eventsCheckedAt: checkedAt } : {}),
+      };
     } finally {
       if (!ctx.signal?.aborted) {
         data = { ...data, loading: false };

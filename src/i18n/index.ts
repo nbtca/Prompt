@@ -22,6 +22,8 @@ export interface Translations {
     moreAbove: string;
     moreBelow: string;
     offline: string;
+    offlineSince: string;
+    justNow: string;
   };
   menu: {
     home: string;

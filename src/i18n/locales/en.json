@@ -9,7 +9,9 @@
     "current": "current",
     "moreAbove": "{count} more above",
     "moreBelow": "{count} more below",
-    "offline": "Refresh failed; showing cache"
+    "offline": "Refresh failed; showing cache",
+    "offlineSince": "Refresh failed; showing data from {age}",
+    "justNow": "just now"
   },
   "almanac": {
     "chunfen": "Spring Equinox",

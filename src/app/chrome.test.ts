@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { glyph } from '../core/theme.js';
 import {
   captureFooterHint,
+  dataAge,
   offlineNotice,
   renderHeader,
   renderContextPath,
@@ -296,5 +297,25 @@ describe('renderHeader tab glow', () => {
     } finally {
       chalk.level = level;
     }
+  });
+});
+
+describe('dataAge', () => {
+  const now = new Date('2026-12-04T12:00:00Z');
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+
+  it('says how long ago the data was checked, in the largest whole unit', () => {
+    setLanguage('en');
+    expect(dataAge(ago(20_000), now)).toBe(t().common.justNow);
+    expect(dataAge(ago(25 * 60_000), now)).toBe('25 minutes ago');
+    expect(dataAge(ago(3 * 3_600_000 + 50 * 60_000), now)).toBe('3 hours ago');
+    expect(dataAge(ago(86_400_000), now)).toBe('yesterday');
+  });
+
+  it('puts the age into the offline notice when it is known', () => {
+    setLanguage('en');
+    const [line] = offlineNotice(80, ago(3 * 3_600_000), now).map(stripAnsi);
+    expect(line).toContain('3 hours ago');
+    expect(stripAnsi(offlineNotice(80)[0] ?? '')).toContain(t().common.offline);
   });
 });

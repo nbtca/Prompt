@@ -1,6 +1,6 @@
 import { c, type, space, glyph, brandMark, bodyEdge, bodyWidth } from '../core/theme.js';
 import { pickIcon } from '../core/icons.js';
-import { t } from '../i18n/index.js';
+import { fmt, getCurrentLanguage, t } from '../i18n/index.js';
 import type { ViewId } from './keys.js';
 import { clipAnsiToVisualWidth, stripAnsi, visualWidth, wrapAnsiWithIndent } from '../core/text.js';
 
@@ -128,8 +128,29 @@ export function renderHeader(
   return [brand, tabs, rule];
 }
 
-export function offlineNotice(cols: number): string[] {
-  const notice = `${c.warn(pickIcon('⚠', '!'))} ${t().common.offline}`;
+const AGE_STEPS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+  ['minute', 60_000],
+  ['hour', 3_600_000],
+  ['day', 86_400_000],
+];
+
+export function dataAge(checkedAt: Date, now = new Date()): string {
+  const elapsed = Math.max(0, now.getTime() - checkedAt.getTime());
+  const format = new Intl.RelativeTimeFormat(getCurrentLanguage() === 'zh' ? 'zh-CN' : 'en', {
+    numeric: 'auto',
+  });
+  if (elapsed < 60_000) return t().common.justNow;
+  let [unit, size] = AGE_STEPS[0] ?? ['minute', 60_000];
+  for (const step of AGE_STEPS) if (elapsed >= step[1]) [unit, size] = step;
+  return format.format(-Math.floor(elapsed / size), unit);
+}
+
+export function offlineNotice(cols: number, checkedAt?: Date, now = new Date()): string[] {
+  const trans = t().common;
+  const text = checkedAt
+    ? fmt(trans.offlineSince, { age: dataAge(checkedAt, now) })
+    : trans.offline;
+  const notice = `${c.warn(pickIcon('⚠', '!'))} ${text}`;
   return [...wrapAnsiWithIndent(notice, cols, space.indent), ''];
 }
 

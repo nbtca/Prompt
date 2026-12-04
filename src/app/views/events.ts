@@ -26,6 +26,7 @@ import {
   recurringMark,
   toDisplayEvent,
   yearHeatmap,
+  calendarCheckedAt,
 } from '../../features/calendar.js';
 import { heatmapRange, shiftHeatmapDay } from '../../features/calendar-heatmap.js';
 import {
@@ -40,6 +41,7 @@ import {
 let state: EventsViewState = { mode: 'loading' };
 let calendar: Calendar | null = null;
 let stale = false;
+let staleSince: Date | undefined;
 let currentList: CalendarEvent[] = [];
 let listState: EventsViewState | undefined;
 let hubField: ListField | undefined;
@@ -230,6 +232,7 @@ export const eventsView = {
       if (ctx.signal?.aborted) return;
       calendar = loaded.calendar;
       stale = loaded.stale;
+      staleSince = stale ? calendarCheckedAt() : undefined;
       goToHub();
     } catch {
       if (ctx.signal?.aborted) return;
@@ -248,7 +251,7 @@ export const eventsView = {
     state.listField?.setMaxVisible(computeMaxVisible(ctx.bodyRows));
     syncHubField(ctx.bodyRows);
     return renderEvents(
-      stale ? { ...state, stale } : state,
+      stale ? { ...state, stale, ...(staleSince ? { staleSince } : {}) } : state,
       new Date(),
       ctx.bodyRows,
       ctx.size.cols,
