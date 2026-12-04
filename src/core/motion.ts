@@ -30,6 +30,17 @@ export function isAnimating(now = Date.now()): boolean {
   return now < animateUntil;
 }
 
+export function easeOut(
+  startedAt: number | undefined,
+  durationMs: number,
+  now = Date.now(),
+  reduced = getCapabilities().reducedMotion,
+): number {
+  if (startedAt === undefined || reduced) return 1;
+  const t = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+  return 1 - (1 - t) ** 3;
+}
+
 export interface RevealOptions {
   reducedMotion?: boolean;
   stepMs?: number;

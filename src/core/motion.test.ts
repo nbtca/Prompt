@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { typeReveal, materializeBraille } from './motion.js';
+import { easeOut, typeReveal, materializeBraille } from './motion.js';
 import { stripAnsi } from './text.js';
 
 describe('typeReveal', () => {
@@ -136,5 +136,19 @@ describe('materializeBraille painters', () => {
     for (const frame of out.filter((line) => line.includes('<'))) {
       expect(frame.startsWith('FULL<')).toBe(true);
     }
+  });
+});
+
+describe('easeOut', () => {
+  it('starts at 0, moves fast early, and settles at 1', () => {
+    expect(easeOut(1000, 400, 1000, false)).toBe(0);
+    expect(easeOut(1000, 400, 1200, false)).toBeCloseTo(0.875);
+    expect(easeOut(1000, 400, 1400, false)).toBe(1);
+    expect(easeOut(1000, 400, 9000, false)).toBe(1);
+  });
+
+  it('is already finished when motion is reduced or nothing started', () => {
+    expect(easeOut(1000, 400, 1000, true)).toBe(1);
+    expect(easeOut(undefined, 400, 1000, false)).toBe(1);
   });
 });
