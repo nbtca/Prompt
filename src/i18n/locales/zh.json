@@ -52,14 +52,17 @@
     "sectionView": "当前页",
     "tabs": "切换标签页",
     "nextTab": "下一个标签页",
-    "scroll": "滚动一行",
+    "scroll": "滚动",
     "page": "翻页",
     "ends": "跳到开头或结尾",
     "open": "打开",
     "back": "返回",
     "quit": "退出",
     "close": "Esc 或 ? 关闭",
-    "hint": "? 快捷键"
+    "hint": "? 快捷键",
+    "move": "移动选择",
+    "scrollOrMove": "移动选择或滚动",
+    "search": "全局搜索"
   },
   "menu": {
     "home": "首页",
@@ -156,7 +159,10 @@
       "minutes": "{minutes} 分钟"
     },
     "offlineError": "无法获取活动日历，可能是网络没有连接。",
-    "retry": "重试"
+    "retry": "重试",
+    "recurringLegend": "{mark} 循环活动",
+    "helpHeatmapMove": "逐日 / 逐周移动",
+    "helpHeatmapOpen": "查看当天活动"
   },
   "docs": {
     "loading": "正在加载文档列表...",
@@ -213,7 +219,9 @@
     "offlineHint": "请稍后重试，或者到 https://docs.nbtca.space 阅读",
     "retryLoad": "重试",
     "searchResultsTitle": "“{query}”的搜索结果 {sep} {count} 篇",
-    "searchProgress": "正在逐篇检索文档，已检索 {done} / {total} 篇"
+    "searchProgress": "正在逐篇检索文档，已检索 {done} / {total} 篇",
+    "recent": "最近阅读",
+    "recentEmpty": "还没有读过文档"
   },
   "links": {
     "choose": "链接",
@@ -471,7 +479,13 @@
     "untimedNote": "时间待定",
     "weekNext": "下周",
     "weekPrevious": "上周",
-    "weekToday": "回到本周"
+    "weekToday": "回到本周",
+    "homeLoginKey": "按 l 登录，这里就会显示你的课程。",
+    "homeLoginKeyCompact": "按 l 登录查看课程",
+    "homeLoginHelp": "登录查看课表",
+    "homeStatusTerm": "第 {week} 周",
+    "homeStatusBreak": "距{title} {days} 天",
+    "helpRecords": "考试安排 / 成绩查询"
   },
   "theme": {
     "current": "当前主题设置",
@@ -492,13 +506,19 @@
     "reset": "主题设置已重置",
     "resetLabel": "恢复默认",
     "resetSessionOnly": "主题设置仅在当前会话重置（无法写入配置文件）",
-    "resetConfirm": "把图标模式和颜色模式恢复为默认值？",
+    "resetConfirm": "把图标、颜色、图片精细度和装饰恢复为默认值？",
     "iconUpdated": "图标模式已更新",
     "iconUpdatedSessionOnly": "图标模式仅在当前会话生效（无法写入配置文件）",
     "colorUpdated": "颜色模式已更新",
     "colorUpdatedSessionOnly": "颜色模式仅在当前会话生效（无法写入配置文件）",
     "usage": "用法: nbtca theme | nbtca theme icon <auto|ascii|unicode> | nbtca theme color <auto|on|off> | nbtca theme reset",
-    "invalidValue": "无效取值，可选："
+    "invalidValue": "无效取值，可选：",
+    "decoration": "装饰",
+    "decorationAll": "全部",
+    "decorationHome": "仅首页",
+    "decorationOff": "关闭",
+    "decorationUpdated": "装饰设置已更新",
+    "decorationUpdatedSessionOnly": "装饰设置仅在当前会话生效（无法写入配置文件）"
   },
   "recap": {
     "title": "学期回顾",
@@ -597,5 +617,32 @@
   "prompt": {
     "endsIn": "还剩 {minutes} 分钟",
     "startsIn": "{minutes} 分钟后"
+  },
+  "search": {
+    "title": "全局搜索",
+    "prompt": "搜索活动、文档和课程",
+    "placeholder": "输入关键词",
+    "hint": "输入关键词，回车搜索",
+    "noResults": "没有找到“{query}”",
+    "results": "“{query}” · {count} 条结果",
+    "groupEvents": "活动",
+    "groupDocs": "文档",
+    "groupCourses": "课程",
+    "docsOffline": "文档只搜索已缓存的内容"
+  },
+  "welcome": {
+    "title": "欢迎使用 NBTCA Prompt",
+    "body": "这是计算机协会的终端客户端：活动、校历、课表、考试成绩和知识库。",
+    "language": "界面语言",
+    "icons": "终端能显示 → ● ↻ 等符号吗？",
+    "iconsYes": "能，使用 Unicode 图标",
+    "iconsNo": "不能，使用 ASCII",
+    "next": "接下来",
+    "tipTabs": "1-5 或 Tab 切换页面",
+    "tipLogin": "在首页按 l 登录查看课表",
+    "tipSearch": "按 / 全局搜索",
+    "tipHelp": "任何时候按 ? 查看快捷键",
+    "start": "开始使用",
+    "skip": "Esc 跳过"
   }
 }

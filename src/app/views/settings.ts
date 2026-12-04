@@ -9,7 +9,9 @@ import {
   setColorMode,
   setPictureDetail,
   setIconMode,
+  setDecoration,
   type ColorMode,
+  type Decoration,
   type PictureDetail,
   type IconMode,
 } from '../../config/preferences.js';
@@ -44,6 +46,15 @@ function modeLabel(mode: IconMode | ColorMode | PictureDetail): string {
   }[mode];
 }
 
+function decorationLabel(decoration: Decoration): string {
+  const theme = t().theme;
+  return {
+    all: theme.decorationAll,
+    home: theme.decorationHome,
+    off: theme.decorationOff,
+  }[decoration];
+}
+
 function modeOptions<T extends IconMode | ColorMode | PictureDetail>(
   modes: readonly T[],
   current: T,
@@ -68,6 +79,7 @@ function buildMenuField(statusMessage?: string, focus?: string): SettingsViewSta
     { value: 'icon', label: trans.theme.iconMode, hint: modeLabel(prefs.iconMode) },
     { value: 'color', label: trans.theme.colorMode, hint: modeLabel(prefs.colorMode) },
     { value: 'picture', label: trans.theme.pictureDetail, hint: modeLabel(prefs.pictureDetail) },
+    { value: 'decoration', label: trans.theme.decoration, hint: decorationLabel(prefs.decoration) },
     { value: 'reset', label: trans.theme.resetLabel },
     { value: 'about', label: trans.about.title },
   ];
@@ -201,6 +213,23 @@ export const settingsView = {
           };
           return;
         }
+        if (result.selected === 'decoration') {
+          const current = loadPreferences().decoration;
+          const values = ['all', 'home', 'off'] as const;
+          state = {
+            mode: 'decoration',
+            subField: new ListField({
+              title: trans.theme.decoration,
+              options: values.map((value) => ({
+                value,
+                label: decorationLabel(value),
+                ...currentHint(value === current, trans.common.current),
+              })),
+              initialIndex: Math.max(0, values.indexOf(current)),
+            }),
+          };
+          return;
+        }
         if (result.selected === 'reset') {
           state = {
             mode: 'reset',
@@ -278,6 +307,13 @@ export const settingsView = {
         if (!result?.selected) return;
         const saved = setPictureDetail(result.selected as PictureDetail);
         goToMenu(saved ? trans.theme.pictureUpdated : trans.theme.pictureUpdatedSessionOnly);
+        return;
+      }
+      case 'decoration': {
+        const result = state.subField?.handleKey(key);
+        if (!result?.selected) return;
+        const saved = setDecoration(result.selected as Decoration);
+        goToMenu(saved ? trans.theme.decorationUpdated : trans.theme.decorationUpdatedSessionOnly);
         return;
       }
       case 'reset': {

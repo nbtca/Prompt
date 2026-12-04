@@ -6,17 +6,21 @@ import { getConfigDir, getWritableConfigDir } from './paths.js';
 export type IconMode = 'auto' | 'ascii' | 'unicode';
 export type ColorMode = 'auto' | 'on' | 'off';
 export type PictureDetail = 'ascii' | 'fine';
+/** Which pages draw pictures in their free space: every page, only Home, or none. */
+export type Decoration = 'all' | 'home' | 'off';
 
 export interface Preferences {
   iconMode: IconMode;
   colorMode: ColorMode;
   pictureDetail: PictureDetail;
+  decoration: Decoration;
 }
 
 const DEFAULT_PREFERENCES: Preferences = {
   iconMode: 'auto',
   colorMode: 'auto',
   pictureDetail: 'ascii',
+  decoration: 'all',
 };
 const detectedColorLevel = chalk.level;
 const inheritedNoColor = process.env['NO_COLOR'];
@@ -44,13 +48,26 @@ export function loadPreferences(): Preferences {
         : DEFAULT_PREFERENCES.colorMode;
     const pictureDetail: PictureDetail =
       raw.pictureDetail === 'fine' ? 'fine' : DEFAULT_PREFERENCES.pictureDetail;
-    return { iconMode, colorMode, pictureDetail };
+    const decoration: Decoration =
+      raw.decoration === 'home' || raw.decoration === 'off' || raw.decoration === 'all'
+        ? raw.decoration
+        : DEFAULT_PREFERENCES.decoration;
+    return { iconMode, colorMode, pictureDetail, decoration };
   } catch {
     return { ...DEFAULT_PREFERENCES };
   }
 }
 
+let cachedDecoration: Decoration | undefined;
+
+/** The decoration preference, read once per change rather than on every frame. */
+export function resolveDecoration(): Decoration {
+  cachedDecoration ??= loadPreferences().decoration;
+  return cachedDecoration;
+}
+
 function savePreferences(preferences: Preferences): boolean {
+  cachedDecoration = preferences.decoration;
   try {
     fs.writeFileSync(getWritablePreferencesPath(), JSON.stringify(preferences, null, 2));
     return true;
@@ -77,8 +94,28 @@ export function setPictureDetail(detail: PictureDetail): boolean {
   return savePreferences(prefs);
 }
 
+export function setDecoration(decoration: Decoration): boolean {
+  const prefs = loadPreferences();
+  prefs.decoration = decoration;
+  return savePreferences(prefs);
+}
+
 export function resetPreferences(): boolean {
   return savePreferences({ ...DEFAULT_PREFERENCES });
+}
+
+/** A first launch: neither preferences nor a language choice has ever been saved. */
+export function needsOnboarding(): boolean {
+  const dir = getConfigDir();
+  return (
+    !fs.existsSync(path.join(dir, 'preferences.json')) &&
+    !fs.existsSync(path.join(dir, 'language.json'))
+  );
+}
+
+/** Saves the current preferences so later launches skip the welcome. */
+export function markOnboarded(): boolean {
+  return savePreferences(loadPreferences());
 }
 
 export function resolveIconMode(): IconMode {

@@ -119,10 +119,12 @@ describe('settingsView', () => {
   it('asks before resetting and stays put when cancelled', async () => {
     const ctx = fakeCtx();
     await settingsView.load();
-    for (let step = 0; step < 4; step += 1) settingsView.handleKey('\x1b[B');
+    for (let step = 0; step < 5; step += 1) settingsView.handleKey('\x1b[B');
     settingsView.handleKey('\r');
     const confirm = stripAnsi(settingsView.render(ctx).join('\n'));
-    expect(confirm).toContain('Reset icon mode, color mode, and picture detail to their defaults?');
+    expect(confirm).toContain(
+      'Reset icons, colors, picture detail, and decoration to their defaults?',
+    );
     expect(selectedLabel(ctx)).toBe('Cancel');
 
     settingsView.handleKey('\r');

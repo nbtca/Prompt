@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { withAmbient, type AmbientSpec } from './ambient.js';
+import chalk from 'chalk';
+import { planAmbient, withAmbient, type AmbientSpec } from './ambient.js';
 import { eventIconConference } from '../art/bitmaps.js';
 import { stripAnsi, visualWidth } from '../core/text.js';
 
@@ -106,5 +107,46 @@ describe('withAmbient', () => {
     expect(withAmbient(body, { kind: 'sky', rest: true }, 120, 38, noon).length).toBeGreaterThan(
       body.length + 8,
     );
+  });
+});
+
+describe('planAmbient', () => {
+  const shelf: AmbientSpec = { kind: 'shelf' };
+
+  it('draws every page at full color on Home and the data pages', () => {
+    expect(planAmbient('home', { kind: 'sky' }, 'all')).toEqual({
+      spec: { kind: 'sky' },
+      muted: false,
+    });
+    expect(planAmbient('events', shelf, 'all')?.muted).toBe(false);
+  });
+
+  it('quiets the pictures behind the Docs and Settings menus', () => {
+    expect(planAmbient('docs', shelf, 'all')?.muted).toBe(true);
+    expect(planAmbient('settings', { kind: 'emblem' }, 'all')?.muted).toBe(true);
+  });
+
+  it('keeps only Home when asked, and nothing when off', () => {
+    expect(planAmbient('home', shelf, 'home')).toBeDefined();
+    expect(planAmbient('docs', shelf, 'home')).toBeUndefined();
+    expect(planAmbient('home', shelf, 'off')).toBeUndefined();
+    expect(planAmbient('home', undefined, 'all')).toBeUndefined();
+  });
+});
+
+describe('withAmbient muted', () => {
+  it('draws the picture in one quiet color and leaves the content alone', () => {
+    const level = chalk.level;
+    chalk.level = 3;
+    try {
+      const colored = [chalk.red('   red content')];
+      const lines = withAmbient(colored, { kind: 'shelf' }, 100, 30, noon, true);
+      expect(lines[0]).toBe(colored[0]);
+      const art = lines.slice(2).join('\n');
+      expect(art).toContain('\u001b[38;2;124;133;148m');
+      expect(art).not.toMatch(/\u001b\[38;2;(?!124;133;148m)/u);
+    } finally {
+      chalk.level = level;
+    }
   });
 });

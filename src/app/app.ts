@@ -11,7 +11,8 @@ import {
 import { renderHeader, renderFooter, resolveChromeLayout } from './chrome.js';
 import type { AppContext, AppSize, View } from './view.js';
 import { homeView } from './views/home.js';
-import { withAmbient } from './ambient.js';
+import { planAmbient, withAmbient } from './ambient.js';
+import { resolveDecoration } from '../config/preferences.js';
 import { scheduleView } from './views/schedule.js';
 import { docsView } from './views/docs.js';
 import { eventsView } from './views/events.js';
@@ -109,9 +110,17 @@ export async function runApp(): Promise<void> {
     const chrome = resolveChromeLayout(rows);
     const header = renderHeader(tabs, view, cols, chrome.headerLines, active?.contextPath?.());
     const activeTab = tabs.find((tab) => tab.id === view);
+    const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
     const body = helpOpen
       ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
-      : withAmbient(active?.render(ctx) ?? [], active?.ambient?.(), cols, ctx.bodyRows);
+      : withAmbient(
+          active?.render(ctx) ?? [],
+          plan?.spec,
+          cols,
+          ctx.bodyRows,
+          undefined,
+          plan?.muted,
+        );
     const bodyScroll = !helpOpen && active?.capturesInput?.() ? Number.MAX_SAFE_INTEGER : scroll;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);
     lastBody = { length: body.length, height };
