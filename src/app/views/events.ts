@@ -11,6 +11,7 @@ import { TextField } from '../fields/text-field.js';
 import { hubShowsHeatmap, renderEvents, type EventsViewState } from './events-render.js';
 import { setVimKeysActive } from '../../core/vim-keys.js';
 import { glyph } from '../../core/theme.js';
+import { pickIcon } from '../../core/icons.js';
 import { padEndV, visualWidth } from '../../core/text.js';
 import type { MenuOption } from '../../core/components/menu.js';
 import { fmt, t } from '../../i18n/index.js';
@@ -263,6 +264,19 @@ export const eventsView = {
 
   isBusy(): boolean {
     return state.mode === 'loading';
+  },
+
+  shortcuts(): readonly { key: string; label: string }[] {
+    const trans = t();
+    if (state.mode === 'heatmap') {
+      return [
+        { key: pickIcon('↑↓ ←→', 'arrows'), label: trans.calendar.helpHeatmapMove },
+        { key: pickIcon('⏎', 'Enter'), label: trans.calendar.helpHeatmapOpen },
+      ];
+    }
+    if (state.mode === 'detail')
+      return [{ key: pickIcon('⏎', 'Enter'), label: trans.calendar.exportIcs }];
+    return [];
   },
 
   capturesInput(): boolean {

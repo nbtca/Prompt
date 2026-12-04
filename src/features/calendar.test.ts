@@ -9,6 +9,7 @@ import {
   exportEventIcs,
   eventTimeRange,
   withoutDuplicateOccurrences,
+  tidyCjkSpacing,
 } from './calendar.js';
 import chalk from 'chalk';
 import { setLanguage } from '../i18n/index.js';
@@ -474,5 +475,16 @@ describe('withoutDuplicateOccurrences', () => {
     expect(days.find((bucket) => bucket.date === '2026-11-13')?.count).toBe(1);
     const weeks = calendar.heatmap({ start, end, bucket: 'week' });
     expect(weeks.find((bucket) => bucket.date === '2026-11-23')?.count).toBe(2);
+  });
+});
+
+describe('tidyCjkSpacing', () => {
+  it('drops half-width spaces around full-width brackets', () => {
+    expect(tidyCjkSpacing('NWDC （待定）')).toBe('NWDC（待定）');
+    expect(tidyCjkSpacing('【通知】 例会')).toBe('【通知】例会');
+  });
+
+  it('leaves ASCII brackets and plain text alone', () => {
+    expect(tidyCjkSpacing('Hackathon (draft)')).toBe('Hackathon (draft)');
   });
 });

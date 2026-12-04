@@ -560,6 +560,13 @@ export const scheduleView = {
 
   shortcuts(): readonly { key: string; label: string }[] {
     if (state.mode === 'records') return recordsPanel?.shortcuts() ?? [];
+    if (state.mode === 'public') {
+      const records = t().records;
+      return [
+        { key: 'a', label: records.exams },
+        { key: 'c', label: records.grades },
+      ];
+    }
     if ((state.mode !== 'hub' && state.mode !== 'week') || !state.timetable) return [];
     const trans = t();
     const keys = gridKeys();

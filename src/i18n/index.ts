@@ -74,7 +74,6 @@ export interface Translations {
     quit: string;
     close: string;
     hint: string;
-    move: string;
     scrollOrMove: string;
     search: string;
   };
@@ -259,7 +258,6 @@ export interface Translations {
     homeLoginHelp: string;
     homeStatusTerm: string;
     homeStatusBreak: string;
-    helpRecords: string;
     menuTitle: string;
     actionExport: string;
     actionTerms: string;

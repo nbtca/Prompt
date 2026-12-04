@@ -60,7 +60,6 @@
     "quit": "退出",
     "close": "Esc 或 ? 关闭",
     "hint": "? 快捷键",
-    "move": "移动选择",
     "scrollOrMove": "移动选择或滚动",
     "search": "全局搜索"
   },
@@ -482,8 +481,7 @@
     "homeLoginKeyCompact": "按回车登录查看课程",
     "homeLoginHelp": "登录查看课表",
     "homeStatusTerm": "第 {week} 周",
-    "homeStatusBreak": "距{title} {days} 天",
-    "helpRecords": "考试安排 / 成绩查询"
+    "homeStatusBreak": "距{title} {days} 天"
   },
   "theme": {
     "current": "当前主题设置",

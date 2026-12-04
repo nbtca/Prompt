@@ -290,6 +290,18 @@ describe('scheduleView.load() with no session — public view', () => {
     expect(out).not.toContain(t().timetable.studentId);
   });
 
+  it('lists the exam and grade keys of the public menu in help', async () => {
+    vi.mocked(loadCurrentPointer).mockReturnValue(null);
+    sessionStoreLoad.mockReturnValue(null);
+
+    await scheduleView.load(fakeCtx());
+
+    expect(scheduleView.shortcuts()).toEqual([
+      { key: 'a', label: t().records.exams },
+      { key: 'c', label: t().records.grades },
+    ]);
+  });
+
   it('derives the public academic window through nbtcal', async () => {
     vi.mocked(loadCurrentPointer).mockReturnValue(null);
     sessionStoreLoad.mockReturnValue(null);

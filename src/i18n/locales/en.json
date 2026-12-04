@@ -60,7 +60,6 @@
     "quit": "Quit",
     "close": "Esc or ? to close",
     "hint": "? keys",
-    "move": "Move the selection",
     "scrollOrMove": "Move or scroll",
     "search": "Search everything"
   },
@@ -482,8 +481,7 @@
     "homeLoginKeyCompact": "Press Enter to log in",
     "homeLoginHelp": "Log in to see your timetable",
     "homeStatusTerm": "Week {week}",
-    "homeStatusBreak": "{days} days until {title}",
-    "helpRecords": "Exams / grades"
+    "homeStatusBreak": "{days} days until {title}"
   },
   "theme": {
     "current": "Current theme settings",

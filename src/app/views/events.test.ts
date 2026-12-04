@@ -208,6 +208,14 @@ describe('eventsView heatmap navigation', () => {
     };
   }
 
+  it('lists the grid keys in the help overlay', async () => {
+    await openHeatmap();
+    const labels = eventsView.shortcuts().map((shortcut) => shortcut.label);
+    expect(labels).toContain(t().calendar.helpHeatmapMove);
+    expect(labels).toContain(t().calendar.helpHeatmapOpen);
+    eventsView.handleBack();
+  });
+
   it('shows the grid with today selected, and Esc returns to the hub', async () => {
     const ctx = await openHeatmap();
     let out = stripAnsi(eventsView.render(ctx).join('\n'));
