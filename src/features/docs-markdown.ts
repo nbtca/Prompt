@@ -118,7 +118,9 @@ function renderCode(token: Tokens.Code, width: number): string[] {
     .flatMap((line) => wrapAnsiToVisualWidth(line, Math.max(1, width - 2)))
     .map((line) => (line ? `${gutter} ${c.code(line)}` : gutter));
   const lang = token.lang?.split(/\s/, 1)[0];
-  return lang ? [c.muted(lang), ...body] : body;
+  const title = /\[([^\]]+)\]/.exec(token.lang ?? '')?.[1];
+  const label = [lang, title].filter(Boolean).join(` ${glyph.sep()} `);
+  return label ? [c.muted(label), ...body] : body;
 }
 
 function renderBlockquote(token: Tokens.Blockquote, width: number, depth: number): string[] {

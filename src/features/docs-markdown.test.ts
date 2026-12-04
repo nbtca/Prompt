@@ -174,3 +174,12 @@ describe('plain output', () => {
     expect(out).toContain('│ Note: read this and code');
   });
 });
+
+describe('code block labels', () => {
+  it('shows the language and the code-group title together', () => {
+    const lines = renderMarkdown(marked.lexer('```bash [macOS]\ndig github.com\n```'), 40).map(
+      stripAnsi,
+    );
+    expect(lines[0]).toMatch(/^bash . macOS$/u);
+  });
+});

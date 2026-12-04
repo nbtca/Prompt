@@ -234,11 +234,12 @@ function processFencedCodeBlocks(content: string): string {
   let inBlock = false;
   let fence = '';
   let blockLang = '';
+  let blockTitle = '';
   let blockBody: string[] = [];
 
   for (const line of lines) {
     if (!inBlock) {
-      const m = /^(`{3,})(\w+)?[^`\n]*$/.exec(line);
+      const m = /^(`{3,})(\w+)?[^`\n[]*(?:\[([^\]`\n]+)\])?[^`\n]*$/.exec(line);
       if (m) {
         const matchedFence = m[1];
         if (!matchedFence) {
@@ -248,6 +249,7 @@ function processFencedCodeBlocks(content: string): string {
         inBlock = true;
         fence = matchedFence;
         blockLang = (m[2] ?? '').toLowerCase();
+        blockTitle = (m[3] ?? '').trim();
         blockBody = [];
       } else {
         result.push(line);
@@ -267,7 +269,7 @@ function processFencedCodeBlocks(content: string): string {
           const icon = pickIcon('📊', '[diagram]');
           result.push(`> ${icon} **${firstToken}** — _${trans.docs.mermaidHint}_`);
         } else {
-          result.push(fence + blockLang);
+          result.push(fence + blockLang + (blockTitle ? ` [${blockTitle}]` : ''));
           result.push(...blockBody);
           result.push(fence);
         }
