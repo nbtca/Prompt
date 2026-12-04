@@ -51,6 +51,7 @@ export async function runApp(): Promise<void> {
   let revealAt: number | undefined;
   let heading = '';
   let followPage = false;
+  let wasLoading = false;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
   let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
@@ -154,7 +155,14 @@ export async function runApp(): Promise<void> {
           ? Number.MAX_SAFE_INTEGER
           : scroll;
     const nextHeading = stripAnsi(body.find((line) => line.trim()) ?? '').trim();
-    if (followPage && nextHeading !== heading) startReveal();
+    const loading = active?.isLoading?.() === true;
+    if (
+      (followPage && nextHeading !== heading) ||
+      (wasLoading && !loading && !helpOpen && !search)
+    ) {
+      startReveal();
+    }
+    wasLoading = loading;
     followPage = false;
     heading = nextHeading;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);

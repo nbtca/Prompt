@@ -268,6 +268,10 @@ export const eventsView = {
     return state.mode === 'loading';
   },
 
+  isLoading(): boolean {
+    return state.mode === 'loading';
+  },
+
   searchSource(): Partial<SearchSources> {
     const source = calendar ?? peekCalendar();
     return source ? { calendar: source } : {};

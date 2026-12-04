@@ -110,6 +110,10 @@ export class StudentRecordsPanel {
     return this.pending || this.revealProgress() < 1;
   }
 
+  isLoading(): boolean {
+    return this.pending;
+  }
+
   private termKey(): string {
     return termKey(this.term);
   }

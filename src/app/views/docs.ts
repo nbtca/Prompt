@@ -624,6 +624,10 @@ export const docsView = {
   },
 
   isBusy(): boolean {
+    return docsView.isLoading();
+  },
+
+  isLoading(): boolean {
     return (
       state.mode === 'loading' || state.mode === 'searchLoading' || state.mode === 'readerLoading'
     );

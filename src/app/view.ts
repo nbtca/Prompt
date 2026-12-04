@@ -42,6 +42,8 @@ export interface View {
   /** A picture for the space the page's content leaves empty; omitted while the page is busy with a form or a list. */
   ambient?(): AmbientSpec | undefined;
   isBusy?(): boolean;
+  /** Waiting for content, as opposed to `isBusy`, which also covers a running animation. */
+  isLoading?(): boolean;
   /** The body is a plain scrollable document right now, with no cursor of its own. */
   scrollsBody?(): boolean;
   capturesInput?(): boolean;

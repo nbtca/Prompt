@@ -465,6 +465,10 @@ export const homeView = {
     return data.loading === true;
   },
 
+  isLoading(): boolean {
+    return data.loading === true && data.eventLines === undefined;
+  },
+
   render(ctx: AppContext): string[] {
     return renderHome({ ...data, ...term }, new Date(), ctx.bodyRows, ctx.size.cols);
   },
