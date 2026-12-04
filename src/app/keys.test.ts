@@ -41,6 +41,10 @@ describe('routeGlobalKey', () => {
   it('Home/End jump to the ends (vim-keys maps g/G onto them)', () => {
     expect(routeGlobalKey('\x1b[H', ids, 'docs')).toEqual({ scrollTo: 'top', handled: true });
     expect(routeGlobalKey('\x1b[F', ids, 'docs')).toEqual({ scrollTo: 'end', handled: true });
+    for (const key of ['\x1b[1~', '\x1bOH'])
+      expect(routeGlobalKey(key, ids, 'docs')).toEqual({ scrollTo: 'top', handled: true });
+    for (const key of ['\x1b[4~', '\x1bOF'])
+      expect(routeGlobalKey(key, ids, 'docs')).toEqual({ scrollTo: 'end', handled: true });
   });
 });
 

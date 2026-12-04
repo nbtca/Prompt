@@ -14,6 +14,10 @@ import { t } from '../../i18n/index.js';
 export type MenuKey =
   'up' | 'down' | 'pageUp' | 'pageDown' | 'home' | 'end' | 'enter' | 'cancel' | 'none';
 
+/** Terminals and multiplexers disagree on Home and End; tmux and screen send `[1~`, rxvt sends `[7~`. */
+export const HOME_KEYS: ReadonlySet<string> = new Set(['\x1b[H', '\x1b[1~', '\x1b[7~', '\x1bOH']);
+export const END_KEYS: ReadonlySet<string> = new Set(['\x1b[F', '\x1b[4~', '\x1b[8~', '\x1bOF']);
+
 export function parseKey(data: Buffer | string): MenuKey {
   const s = data.toString();
   switch (s) {
@@ -27,14 +31,8 @@ export function parseKey(data: Buffer | string): MenuKey {
       return 'pageUp';
     case '\x1b[6~':
       return 'pageDown';
-    case '\x1b[H':
-    case '\x1b[1~':
-    case '\x1bOH':
     case 'g':
       return 'home';
-    case '\x1b[F':
-    case '\x1b[4~':
-    case '\x1bOF':
     case 'G':
       return 'end';
     case '\r':
@@ -46,7 +44,7 @@ export function parseKey(data: Buffer | string): MenuKey {
     case 'q':
       return 'cancel';
     default:
-      return 'none';
+      return HOME_KEYS.has(s) ? 'home' : END_KEYS.has(s) ? 'end' : 'none';
   }
 }
 
