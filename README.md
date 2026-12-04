@@ -56,6 +56,11 @@ your terminal shows Unicode symbols.
 - **Settings**: language, icons, colors, and decoration (pictures on every
   page, on Home only, or off).
 
+Pages reveal from the top when they open, and the list cursor slides onto the
+row you move to. Each effect lasts under half a second and never delays a key. Set
+`NBTCA_NO_MOTION=1` to turn them off. They are also off in CI, without color,
+and in ASCII icon mode.
+
 The first load needs a network connection. Cached events and school calendars
 remain available without an age limit; a failed refresh shows a cached-data notice.
 Docs are available offline after reading them or loading them through search,
