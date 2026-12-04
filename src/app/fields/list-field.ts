@@ -9,6 +9,9 @@ import {
 import { bodyEdge, glyph, space, type } from '../../core/theme.js';
 import { t, fmt } from '../../i18n/index.js';
 import { visualWidth, wrapAnsiToVisualWidth } from '../../core/text.js';
+import { animateFor, easeOut } from '../../core/motion.js';
+
+const CURSOR_MS = 120;
 
 export interface ListFieldConfig {
   title?: string;
@@ -42,6 +45,7 @@ export class ListField {
   private index: number;
   private scrollTop = 0;
   private maxVisible: number | undefined;
+  private movedAt: number | undefined;
 
   constructor(private readonly config: ListFieldConfig) {
     this.index = config.initialIndex ?? 0;
@@ -68,8 +72,13 @@ export class ListField {
     return this.renderCompact(Math.max(0, Math.floor(maxRows)), cols);
   }
 
+  private arrival(): number {
+    return easeOut(this.movedAt, CURSOR_MS);
+  }
+
   private renderExpanded(cols: number): string[] {
     const { title, options, footer } = this.config;
+    const arrival = this.arrival();
     const maxVisible = this.maxVisible;
     if (!maxVisible || options.length <= maxVisible) {
       return renderMenu(
@@ -80,6 +89,7 @@ export class ListField {
           ...(footer === undefined ? {} : { footer }),
         },
         cols,
+        arrival,
       ).split('\n');
     }
 
@@ -91,6 +101,7 @@ export class ListField {
         selectedIndex: this.index - this.scrollTop,
       },
       cols,
+      arrival,
     ).split('\n');
 
     const above = this.scrollTop;
@@ -121,8 +132,9 @@ export class ListField {
     }
 
     const columns = menuColumns(options);
+    const arrival = this.arrival();
     const optionGroups = options.map((option, index) =>
-      renderMenuOption(option, index === this.index, columns, cols),
+      renderMenuOption(option, index === this.index, columns, cols, arrival),
     );
     const selectedLines = optionGroups[this.index] ?? [];
     const titleValue = !title
@@ -174,6 +186,8 @@ export class ListField {
     const next = nextIndex(this.index, parsed, this.config.options.length, pageSize);
     if (next !== this.index) {
       this.index = next;
+      this.movedAt = Date.now();
+      animateFor(CURSOR_MS);
       this.clampScroll();
     }
     return {};

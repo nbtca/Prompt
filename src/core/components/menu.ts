@@ -167,30 +167,36 @@ export function renderMenuOption(
   selected: boolean,
   columns: MenuColumns = menuColumns([option]),
   cols = Number.POSITIVE_INFINITY,
+  arrival = 1,
 ): string[] {
   const width = normalizedWidth(cols);
   const cursor = glyph.cursor();
   const gap = ' '.repeat(visualWidth(cursor));
-  const marker = selected ? type.active(cursor) : gap;
+  const settling = selected && arrival < 1;
+  const marker = !selected ? gap : settling ? c.brand(cursor) : type.active(cursor);
   const prefixes = [`${space.indent}${marker} `, `${marker} `, marker, ''];
   const prefix = prefixes.find((candidate) => visualWidth(candidate) < width) ?? '';
   const continuation = ' '.repeat(visualWidth(prefix));
   const contentWidth = Math.max(1, bodyEdge(width) - visualWidth(prefix));
   const cells = optionCells(option, columns, contentWidth);
-  const style = selected ? type.active : option.dim ? c.muted : type.body;
+  const style = settling ? c.brand : selected ? type.active : option.dim ? c.muted : type.body;
   const hint = cells.hint ? `  ${type.hint(cells.hint)}` : '';
   const label = style(cells.label);
+  const first =
+    settling && arrival < 0.5 && prefix === prefixes[0]
+      ? `${space.indent.slice(1)}${marker}  `
+      : prefix;
   return wrapAnsiToVisualWidth(`${label}${hint}`, contentWidth).map(
-    (line, index) => `${index === 0 ? prefix : continuation}${line}`,
+    (line, index) => `${index === 0 ? first : continuation}${line}`,
   );
 }
 
-export function renderMenu(state: MenuState, cols = Number.POSITIVE_INFINITY): string {
+export function renderMenu(state: MenuState, cols = Number.POSITIVE_INFINITY, arrival = 1): string {
   const columns = menuColumns(state.options);
   const lines = state.title ? [...renderIndentedText(state.title, cols, type.heading), ''] : [];
 
   state.options.forEach((option, index) => {
-    lines.push(...renderMenuOption(option, index === state.selectedIndex, columns, cols));
+    lines.push(...renderMenuOption(option, index === state.selectedIndex, columns, cols, arrival));
   });
 
   if (state.footer) {
