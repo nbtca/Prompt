@@ -1,4 +1,5 @@
-import type { AppContext, View } from '../view.js';
+import type { AppContext, View, ViewIntent } from '../view.js';
+import type { SearchSources } from '../search.js';
 import type { AmbientSpec } from '../ambient.js';
 import { captureFooterHint, digitTabHint, fitFooterHint, passiveFooterHint } from '../chrome.js';
 import { ListField, computeMaxVisible } from '../fields/list-field.js';
@@ -648,6 +649,22 @@ export const docsView = {
       case 'error':
         return undefined;
     }
+  },
+
+  searchSource(): Partial<SearchSources> {
+    const docs = sections.flatMap((section) =>
+      peekListedDocs(section.files).docs.map((doc) => ({
+        ...withFileNameTitle(doc),
+        section: section.label,
+      })),
+    );
+    return docs.length > 0 ? { docs } : {};
+  },
+
+  enter(intent: ViewIntent, ctx: AppContext): void {
+    if (intent.kind !== 'doc') return;
+    if (state.mode !== 'sections' && state.mode !== 'reader') goToSections();
+    enterReaderFrom(ctx, intent.path);
   },
 
   shortcuts(): readonly { key: string; label: string }[] {

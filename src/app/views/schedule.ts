@@ -8,6 +8,7 @@ import {
   type Timetable,
 } from '@nbtca/nbtcal/timetable';
 import type { AppContext, View, ViewIntent } from '../view.js';
+import type { SearchSources } from '../search.js';
 import type { AmbientSpec } from '../ambient.js';
 import { captureFooterHint, digitTabHint, fitFooterHint, passiveFooterHint } from '../chrome.js';
 import { ListField, computeMaxVisible } from '../fields/list-field.js';
@@ -65,6 +66,7 @@ import {
 import { sanitizeAcademicTerm, sanitizeTimetable } from '../../features/timetable-sanitize.js';
 import { addLocalDays, parseLocalMonday } from '../../core/calendar-day.js';
 import { StudentRecordsPanel } from './student-records.js';
+import { peekSchedule } from '../../features/schedule-view.js';
 import { termRecap } from '../../features/term-recap.js';
 import { COUNT_UP_MS, recapCards } from './term-recap-render.js';
 import { getCapabilities } from '../../core/capabilities.js';
@@ -504,6 +506,15 @@ export const scheduleView = {
     }
     ctx.rerender();
     await refreshFromNetwork(ctx, generation);
+  },
+
+  searchSource(): Partial<SearchSources> {
+    const timetable = state.timetable ?? peekSchedule()?.timetable;
+    return timetable ? { timetable } : {};
+  },
+
+  claimsKey(key: string): boolean {
+    return state.mode === 'records' && key === '/';
   },
 
   enter(intent: ViewIntent, ctx: AppContext): void {

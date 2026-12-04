@@ -8,7 +8,7 @@ import {
   type GlobalKeyResult,
   type ViewId,
 } from './keys.js';
-import { renderHeader, renderFooter, resolveChromeLayout } from './chrome.js';
+import { captureFooterHint, renderHeader, renderFooter, resolveChromeLayout } from './chrome.js';
 import type { AppContext, AppSize, View, ViewIntent } from './view.js';
 import { homeView } from './views/home.js';
 import { planAmbient, withAmbient } from './ambient.js';
@@ -19,6 +19,8 @@ import { eventsView } from './views/events.js';
 import { settingsView } from './views/settings.js';
 import { getAppTabs } from './tabs.js';
 import { renderHelp } from './help.js';
+import { GlobalSearch, type SearchSources } from './search.js';
+import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
 import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
 import { peekSchedule } from '../features/schedule-view.js';
@@ -39,6 +41,7 @@ export async function runApp(): Promise<void> {
   let clockTimer: ReturnType<typeof setTimeout> | undefined;
   let busyTimer: ReturnType<typeof setTimeout> | undefined;
   let helpOpen = false;
+  let search: GlobalSearch | undefined;
   let painted: { cols: number; lines: string[] } | undefined;
   let lastBody = { length: 0, height: 0 };
   let title: string | undefined;
@@ -98,6 +101,7 @@ export async function runApp(): Promise<void> {
     },
     navigate(id: ViewId, intent?: ViewIntent): void {
       helpOpen = false;
+      search = undefined;
       switchTo(id);
       if (!intent) return;
       const target = nativeViews[id];
@@ -125,24 +129,37 @@ export async function runApp(): Promise<void> {
     const header = renderHeader(tabs, view, cols, chrome.headerLines, active?.contextPath?.());
     const activeTab = tabs.find((tab) => tab.id === view);
     const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
-    const body = helpOpen
-      ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
-      : withAmbient(
-          active?.render(ctx) ?? [],
-          plan?.spec,
-          cols,
-          ctx.bodyRows,
-          undefined,
-          plan?.muted,
-        );
-    const bodyScroll = !helpOpen && active?.capturesInput?.() ? Number.MAX_SAFE_INTEGER : scroll;
+    const body = search
+      ? search.render(cols, ctx.bodyRows)
+      : helpOpen
+        ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
+        : withAmbient(
+            active?.render(ctx) ?? [],
+            plan?.spec,
+            cols,
+            ctx.bodyRows,
+            undefined,
+            plan?.muted,
+          );
+    const bodyScroll =
+      search || helpOpen
+        ? search
+          ? 0
+          : scroll
+        : active?.capturesInput?.()
+          ? Number.MAX_SAFE_INTEGER
+          : scroll;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);
     lastBody = { length: body.length, height };
     const footer = renderFooter(
       view,
       cols,
       tabs.length,
-      helpOpen ? t().help.close : active?.footerHint?.(tabs.length, cols, body.length > height),
+      search
+        ? captureFooterHint(cols)
+        : helpOpen
+          ? t().help.close
+          : active?.footerHint?.(tabs.length, cols, body.length > height),
       chrome.footerLines,
       helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined,
     );
@@ -187,10 +204,18 @@ export async function runApp(): Promise<void> {
       quit();
       return;
     } // Ctrl-C always quits, even mid-capture.
+    if (search) {
+      handleSearchKey(key);
+      return;
+    }
     const active = nativeViews[view];
     if (active?.capturesInput?.() && key !== '\x1b') {
       active.handleKey?.(key, ctx);
       render();
+      return;
+    }
+    if (key === '/' && !active?.claimsKey?.(key)) {
+      openSearch();
       return;
     }
     if (key === '?' || (helpOpen && key === '\x1b')) {
@@ -234,6 +259,43 @@ export async function runApp(): Promise<void> {
     render();
   }
 
+  function searchSources(): SearchSources {
+    const merged: SearchSources = {};
+    for (const target of Object.values(nativeViews)) Object.assign(merged, target.searchSource?.());
+    return merged;
+  }
+
+  function openSearch(): void {
+    helpOpen = false;
+    search = new GlobalSearch(searchSources);
+    setVimKeysActive(false);
+    render();
+  }
+
+  function closeSearch(): void {
+    search = undefined;
+    setVimKeysActive(true);
+  }
+
+  function handleSearchKey(key: string): void {
+    if (!search) return;
+    const outcome =
+      key === '\x1b' && search.back() ? undefined : search.handleKey(key, ctx.bodyRows);
+    if (outcome === 'close') {
+      closeSearch();
+      render();
+      return;
+    }
+    if (outcome) {
+      closeSearch();
+      ctx.navigate(outcome.target.view, outcome.target.intent);
+      return;
+    }
+    // j/k type letters into the query but move through the results.
+    setVimKeysActive(!search.typing);
+    render();
+  }
+
   function scrollBody(g: GlobalKeyResult): boolean {
     if (g.scrollBy) scrollTo(scroll + g.scrollBy * Math.max(1, ctx.bodyRows - 2));
     else if (g.scrollTo === 'top') scrollTo(0);
@@ -248,7 +310,7 @@ export async function runApp(): Promise<void> {
       let key = keys[index];
       if (key === undefined) continue;
 
-      if (nativeViews[view]?.capturesInput?.() && isPrintableKey(key)) {
+      if ((search?.typing || nativeViews[view]?.capturesInput?.()) && isPrintableKey(key)) {
         while (index + 1 < keys.length) {
           const next = keys[index + 1];
           if (next === undefined || !isPrintableKey(next)) break;

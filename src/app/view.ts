@@ -1,5 +1,6 @@
 import type { ViewId } from './keys.js';
 import type { AmbientSpec } from './ambient.js';
+import type { SearchSources } from './search.js';
 
 export interface AppSize {
   rows: number;
@@ -46,6 +47,10 @@ export interface View {
   /** The body is a plain scrollable document right now, with no cursor of its own. */
   scrollsBody?(): boolean;
   capturesInput?(): boolean;
+  /** The page uses this key itself right now, so the app must not take it for a global action. */
+  claimsKey?(key: string): boolean;
+  /** What this page can offer to global search from data it already holds. */
+  searchSource?(): Partial<SearchSources>;
   capturesPageKeys?(): boolean;
   handleBack?(ctx: AppContext): boolean;
   footerHint?(tabCount: number, cols: number, canScroll: boolean): string | undefined;
