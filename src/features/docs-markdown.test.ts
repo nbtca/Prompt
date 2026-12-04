@@ -182,4 +182,9 @@ describe('code block labels', () => {
     );
     expect(lines[0]).toMatch(/^bash . macOS$/u);
   });
+
+  it('shows only the title when a code-group block has no language', () => {
+    const lines = renderMarkdown(marked.lexer('``` [Windows]\ndir\n```'), 40).map(stripAnsi);
+    expect(lines[0]).toBe('Windows');
+  });
 });

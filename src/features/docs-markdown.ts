@@ -61,7 +61,7 @@ function renderInlineToken(token: MarkedToken): string {
     case 'em':
       return chalk.italic(renderInline(token.tokens));
     case 'del':
-      return chalk.strikethrough(c.muted(renderInline(token.tokens)));
+      return chalk.strikethrough(renderInline(token.tokens));
     case 'codespan':
       return c.code(token.text);
     case 'br':
@@ -107,20 +107,24 @@ function renderHeading(token: Tokens.Heading, width: number): string[] {
   const lines = wrap(styleHeading(renderInline(token.tokens), token.depth), width);
   if (token.depth !== 2) return lines;
   const underline = Math.min(width, Math.max(...lines.map(visualWidth)));
-  return [...lines, c.muted(glyph.rule().repeat(underline))];
+  return [...lines, type.muted(glyph.rule().repeat(underline))];
 }
 
 function renderCode(token: Tokens.Code, width: number): string[] {
-  const gutter = c.muted(glyph.bar());
+  const gutter = type.muted(glyph.bar());
   const body = token.text
     .replace(/\t/g, '    ')
     .split('\n')
     .flatMap((line) => wrapAnsiToVisualWidth(line, Math.max(1, width - 2)))
     .map((line) => (line ? `${gutter} ${c.code(line)}` : gutter));
-  const lang = token.lang?.split(/\s/, 1)[0];
-  const title = /\[([^\]]+)\]/.exec(token.lang ?? '')?.[1];
+  const info = token.lang ?? '';
+  const title = /\[([^\]]+)\]/.exec(info)?.[1];
+  const lang = info
+    .replace(/\[[^\]]*\]/, '')
+    .trim()
+    .split(/\s/, 1)[0];
   const label = [lang, title].filter(Boolean).join(` ${glyph.sep()} `);
-  return label ? [c.muted(label), ...body] : body;
+  return label ? [type.muted(label), ...body] : body;
 }
 
 function renderBlockquote(token: Tokens.Blockquote, width: number, depth: number): string[] {
@@ -143,7 +147,7 @@ function renderList(token: Tokens.List, width: number, depth: number): string[] 
     const box = item.task
       ? item.checked
         ? c.success(pickIcon('☑', '[x]'))
-        : c.muted(pickIcon('☐', '[ ]'))
+        : type.muted(pickIcon('☐', '[ ]'))
       : '';
     const first = `${c.accent(marker)} ${box ? `${box} ` : ''}`;
     const indent = ' '.repeat(visualWidth(first));
@@ -187,7 +191,7 @@ function renderRecords(
   const valueWidth = Math.max(1, width - labelWidth - 2);
   const lines: string[] = [];
   rows.forEach((row, rowIndex) => {
-    if (rowIndex > 0) lines.push(c.muted(glyph.rule().repeat(width)));
+    if (rowIndex > 0) lines.push(type.muted(glyph.rule().repeat(width)));
     header.forEach((label, column) => {
       const value = row[column] ?? '';
       if (!stripAnsi(value).trim()) return;
@@ -195,7 +199,9 @@ function renderRecords(
       const values = wrap(value, valueWidth);
       for (let line = 0; line < Math.max(labels.length, values.length); line += 1) {
         const text = values[line] ?? '';
-        lines.push(`${c.muted(padEndV(labels[line] ?? '', labelWidth))}${text ? `  ${text}` : ''}`);
+        lines.push(
+          `${type.muted(padEndV(labels[line] ?? '', labelWidth))}${text ? `  ${text}` : ''}`,
+        );
       }
     });
   });
@@ -224,12 +230,12 @@ function renderTable(token: Tokens.Table, width: number): string[] {
 
   const corners = pickIcon('┌┬┐├┼┤└┴┘', '+++++++++');
   const border = (row: 0 | 1 | 2) =>
-    c.muted(
+    type.muted(
       corners.charAt(row * 3) +
         widths.map((w) => glyph.rule().repeat(w + 2)).join(corners.charAt(row * 3 + 1)) +
         corners.charAt(row * 3 + 2),
     );
-  const bar = c.muted(glyph.bar());
+  const bar = type.muted(glyph.bar());
   const renderRow = (cells: readonly string[]): string[] => {
     const wrapped = widths.map((w, column) => wrap(cells[column] ?? '', Math.max(1, w)));
     const height = Math.max(...wrapped.map((lines) => lines.length));
@@ -269,7 +275,7 @@ function renderBlock(token: MarkedToken, width: number, depth: number): string[]
     case 'table':
       return renderTable(token, width);
     case 'hr':
-      return [c.muted(glyph.rule().repeat(width))];
+      return [type.muted(glyph.rule().repeat(width))];
     case 'html': {
       const text = decodeEntities(token.text.replace(/<[^>]*>/g, '')).trim();
       return text ? wrap(text, width) : [];
