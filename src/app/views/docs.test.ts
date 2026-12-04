@@ -476,6 +476,20 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     expect(out).toContain('OS Skills content');
   });
 
+  it('offers the stored list to global search before the Docs tab is opened', () => {
+    peekSectionsMock.mockReturnValueOnce([
+      {
+        key: 'guide',
+        label: 'Guide',
+        count: 1,
+        files: [
+          { name: 'mail.md', path: 'guide/mail.md', type: 'file', title: 'Mail', summary: '' },
+        ],
+      },
+    ]);
+    expect(freshDocsView.searchSource().docs?.map((doc) => doc.path)).toEqual(['guide/mail.md']);
+  });
+
   it('shows the stored list at once and keeps it with an offline hint when the refresh fails', async () => {
     peekSectionsMock.mockReturnValueOnce([{ key: 'guide', label: 'Guide', count: 0, files: [] }]);
     fetchSectionsMock.mockRejectedValueOnce(new Error('offline'));

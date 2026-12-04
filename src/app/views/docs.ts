@@ -665,7 +665,8 @@ export const docsView = {
   },
 
   searchSource(): Partial<SearchSources> {
-    const docs = sections.flatMap((section) =>
+    const known = sections.length > 0 ? sections : (peekSections() ?? []);
+    const docs = known.flatMap((section) =>
       peekListedDocs(section.files).docs.map((doc) => ({
         ...withFileNameTitle(doc),
         section: section.label,
