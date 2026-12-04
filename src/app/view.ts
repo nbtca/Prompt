@@ -13,13 +13,24 @@ export interface AppContext {
   rerender(): void;
   resetScroll(): void;
   runClassic(fn: () => Promise<void>): Promise<void>;
+  /** Switches to another tab, then lets that tab's `enter` act on the intent. */
+  navigate(id: ViewId, intent?: ViewIntent): void;
   quit(): void;
 }
+
+/** Why another tab sent the user here, so the page can open the right place. */
+export type ViewIntent =
+  | { kind: 'login' }
+  | { kind: 'event'; uid: string; start: number }
+  | { kind: 'doc'; path: string }
+  | { kind: 'course'; name: string };
 
 export interface View {
   id: ViewId;
   title: string;
   load?(ctx: AppContext): Promise<void>;
+  /** Acts on an intent from another tab; called after the switch. */
+  enter?(intent: ViewIntent, ctx: AppContext): void;
   dispose?(): Promise<void> | void;
   render(ctx: AppContext): string[];
   handleKey?(key: string, ctx: AppContext): void;

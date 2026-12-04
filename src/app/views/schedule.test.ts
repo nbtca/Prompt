@@ -137,6 +137,7 @@ function fakeCtx(): AppContext {
     runClassic: vi.fn(async (fn: () => Promise<void>) => {
       await fn();
     }),
+    navigate: vi.fn(),
     quit: vi.fn(),
   };
 }
@@ -184,6 +185,7 @@ describe('scheduleView.load() with an expired session', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -270,6 +272,7 @@ describe('scheduleView.load() with no session — public view', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -354,6 +357,7 @@ describe('scheduleView — hub navigation', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -743,6 +747,7 @@ describe('scheduleView lifecycle', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
     return { ctx, rerender };

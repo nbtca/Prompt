@@ -8,6 +8,7 @@ import { campusDateTime } from '@nbtca/nbtcal/timetable';
 import { stripAnsi, visualWidth } from '../../core/text.js';
 import type { AppContext } from '../view.js';
 import { offlineNotice } from '../chrome.js';
+import { glyph } from '../../core/theme.js';
 import type * as CalendarModule from '../../features/calendar.js';
 import type { CachedSchedule } from '../../features/schedule-view.js';
 
@@ -20,10 +21,14 @@ const loadCalendarOrThrowMock = vi.fn().mockResolvedValue({
 });
 vi.mock('../../features/calendar.js', async (importOriginal) => {
   const actual = await importOriginal<typeof CalendarModule>();
-  return { ...actual, loadCalendarOrThrow: loadCalendarOrThrowMock };
+  return {
+    ...actual,
+    loadCalendarOrThrow: loadCalendarOrThrowMock,
+    loadSchoolCalendarOrCache: vi.fn().mockRejectedValue(new Error('offline')),
+  };
 });
 
-const { renderHome, homeView } = await import('./home.js');
+const { renderHome, homeStatusLine, homeView } = await import('./home.js');
 
 beforeAll(() => {
   setLanguage('en');
@@ -153,7 +158,7 @@ describe('renderHome (schedule-first dashboard)', () => {
       noon,
     ).map(stripAnsi);
     const out = lines.join('\n');
-    expect(out).toContain(trans.timetable.publicLoginAction);
+    expect(out).toContain(trans.timetable.homeLoginKey);
     expect(out).not.toContain(trans.timetable.noClassToday);
     expect(out).not.toContain(trans.timetable.noNextClass);
     expect(out).not.toContain('%');
@@ -784,6 +789,7 @@ describe('homeView.load()', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -871,6 +877,7 @@ describe('homeView.load()', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
     await homeView.load(ctx);
@@ -957,5 +964,49 @@ describe('renderHome greetings', () => {
       12,
     ).map(stripAnsi);
     expect(lines.join('\n')).not.toMatch(/It's late|NBTCA turns/);
+  });
+});
+
+describe('Home status line and login action', () => {
+  it('dates the day and places it in the term', () => {
+    const line = homeStatusLine(
+      { term: { week: 12 }, nextBreak: { title: 'Final exams', days: 40 } },
+      new Date('2026-12-04T09:00:00+08:00'),
+    );
+    expect(line).toContain('Dec 4');
+    expect(line).toContain('Week 12');
+    expect(line).toContain('40 days until Final exams');
+  });
+
+  it('keeps the date alone when the school calendar is unknown', () => {
+    expect(homeStatusLine({}, new Date('2026-12-04T09:00:00+08:00'))).not.toContain(glyph.sep());
+  });
+
+  it('shows the status above the panels only in tall windows', () => {
+    const data = { schedule: null, term: { week: 3 }, eventLines: [], loading: false };
+    expect(stripAnsi(renderHome(data, noon, 30, 80).join('\n'))).toContain('Week 3');
+    expect(stripAnsi(renderHome(data, noon, 12, 80).join('\n'))).not.toContain('Week 3');
+  });
+
+  it('sends Enter to the Schedule login when there is no timetable', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nbtca-home-login-'));
+    const previous = process.env['XDG_STATE_HOME'];
+    process.env['XDG_STATE_HOME'] = dir;
+    const navigate = vi.fn();
+    const ctx = {
+      navigate,
+      rerender: vi.fn(),
+      size: { rows: 24, cols: 80 },
+      bodyRows: 19,
+    } as unknown as AppContext;
+    try {
+      await homeView.load(ctx);
+      homeView.handleKey('\r', ctx);
+    } finally {
+      if (previous === undefined) delete process.env['XDG_STATE_HOME'];
+      else process.env['XDG_STATE_HOME'] = previous;
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(navigate).toHaveBeenCalledWith('schedule', { kind: 'login' });
   });
 });

@@ -9,7 +9,7 @@ import {
   type ViewId,
 } from './keys.js';
 import { renderHeader, renderFooter, resolveChromeLayout } from './chrome.js';
-import type { AppContext, AppSize, View } from './view.js';
+import type { AppContext, AppSize, View, ViewIntent } from './view.js';
 import { homeView } from './views/home.js';
 import { planAmbient, withAmbient } from './ambient.js';
 import { resolveDecoration } from '../config/preferences.js';
@@ -95,6 +95,20 @@ export async function runApp(): Promise<void> {
     },
     runClassic(fn: () => Promise<void>): Promise<void> {
       return runClassic(fn);
+    },
+    navigate(id: ViewId, intent?: ViewIntent): void {
+      helpOpen = false;
+      switchTo(id);
+      if (!intent) return;
+      const target = nativeViews[id];
+      const pending = pendingLoads.get(id);
+      const act = (): void => {
+        if (!running || view !== id) return;
+        target?.enter?.(intent, ctx);
+        render();
+      };
+      if (pending) void pending.then(act);
+      else act();
     },
     quit(): void {
       quit();

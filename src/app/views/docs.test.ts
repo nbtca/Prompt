@@ -109,6 +109,7 @@ function fakeCtx() {
     runClassic: vi.fn(async (fn: () => Promise<void>) => {
       await fn();
     }),
+    navigate: vi.fn(),
     quit: vi.fn(),
   } satisfies AppContext;
 }

@@ -2,9 +2,9 @@ import { c, type, space, glyph } from '../../core/theme.js';
 import { occasion } from '../../art/almanac.js';
 import { isOwlHour } from '../../art/scene.js';
 import { FOUNDED } from '../../config/data.js';
-import { t, fmt } from '../../i18n/index.js';
+import { t, fmt, getCurrentLanguage } from '../../i18n/index.js';
 import { pickIcon } from '../../core/icons.js';
-import { padEndV, visualWidth, wrapAnsiWithIndent } from '../../core/text.js';
+import { padEndV, sanitizeTerminalLine, visualWidth, wrapAnsiWithIndent } from '../../core/text.js';
 import {
   nextClassLine,
   peekSchedule,
@@ -16,6 +16,7 @@ import {
 } from '../../features/schedule-view.js';
 import {
   loadCalendarOrThrow,
+  loadSchoolCalendarOrCache,
   peekCalendar,
   toDisplayEvent,
   renderEventBrief,
@@ -27,7 +28,13 @@ import type { View, AppContext } from '../view.js';
 import type { AmbientSpec } from '../ambient.js';
 import { offlineNotice, passiveFooterHint } from '../chrome.js';
 import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
-import { isoDayDifference, localDayDifference, parseLocalDate } from '../../core/calendar-day.js';
+import {
+  addLocalDays,
+  isoDayDifference,
+  localDayDifference,
+  parseLocalDate,
+} from '../../core/calendar-day.js';
+import { currentAcademicWindow } from '@nbtca/nbtcal';
 import { currentEvents } from '../../features/calendar-query.js';
 import { emptyStateLines, loadingStateLines } from '../../core/components/empty-state.js';
 import type { Calendar } from '@nbtca/nbtcal';
@@ -36,6 +43,9 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export interface HomeData {
   loading?: boolean;
+  /** Where the term stands, from the cached school calendar. */
+  term?: { week: number } | { breakTitle: string };
+  nextBreak?: { title: string; days: number };
   schedule?: CachedSchedule | null;
   eventLines?: string[];
   nextEvent?: Event;
@@ -155,10 +165,40 @@ function renderWeekAheadGrid(
   return [...compactHeading, ...compactDays, ...compactLegend].join('\n');
 }
 
+/** One quiet line: the date, the teaching week, and the next break. */
+export function homeStatusLine(data: HomeData, now: Date): string {
+  const trans = t();
+  const date = new Intl.DateTimeFormat(getCurrentLanguage() === 'zh' ? 'zh-CN' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'Asia/Shanghai',
+  }).format(now);
+  const term = data.term;
+  const parts = [
+    date,
+    term && 'week' in term
+      ? fmt(trans.timetable.homeStatusTerm, { week: term.week })
+      : term
+        ? sanitizeTerminalLine(term.breakTitle)
+        : undefined,
+    data.nextBreak
+      ? fmt(trans.timetable.homeStatusBreak, {
+          title: sanitizeTerminalLine(data.nextBreak.title),
+          days: data.nextBreak.days,
+        })
+      : undefined,
+  ].filter((part) => part !== undefined);
+  return parts.join(` ${glyph.sep()} `);
+}
+
 export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80): string[] {
   const trans = t();
   const eventsStale = data.eventsLoadFailed === true && (data.eventLines?.length ?? 0) > 0;
   const lines: string[] = eventsStale ? offlineNotice(cols) : [];
+  if (bodyRows >= GREETING_MIN_ROWS) {
+    lines.push(...wrappedIndentedLines(homeStatusLine(data, now), cols, type.muted), '');
+  }
   const roomy = bodyRows >= GREETING_MIN_ROWS;
   const greetings = [
     roomy && isOwlHour(now) ? trans.greeting.lateNight : undefined,
@@ -176,15 +216,9 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
     lines.push(...panelHeading(trans.timetable.menuTitle, cols));
     lines.push(
       ...wrappedIndentedLines(
-        fmt(
-          cols < 40 || bodyRows < 10
-            ? trans.timetable.homeLoginCtaCompact
-            : trans.timetable.homeLoginCta,
-          {
-            tab: trans.timetable.menuEntry,
-            action: trans.timetable.publicLoginAction,
-          },
-        ),
+        cols < 40 || bodyRows < 10
+          ? trans.timetable.homeLoginKeyCompact
+          : trans.timetable.homeLoginKey,
         cols,
         type.hint,
       ),
@@ -323,14 +357,61 @@ function calendarSnapshot(
   };
 }
 
+function termSnapshot(cal: Calendar, now: Date): Pick<HomeData, 'term' | 'nextBreak'> {
+  const window = currentAcademicWindow(
+    cal.inRange(addLocalDays(now, -400), addLocalDays(now, 400)),
+    now,
+  );
+  if (!window) return {};
+  if (window.status === 'onBreak') return { term: { breakTitle: window.breakTitle } };
+  const today = campusIsoDate(now);
+  return {
+    term: { week: window.currentWeek },
+    ...(window.nextBreakStart && window.nextBreakTitle
+      ? {
+          nextBreak: {
+            title: window.nextBreakTitle,
+            days: Math.max(0, isoDayDifference(today, window.nextBreakStart)),
+          },
+        }
+      : {}),
+  };
+}
+
+async function loadTerm(ctx: AppContext): Promise<void> {
+  try {
+    const { calendar: school } = await loadSchoolCalendarOrCache(ctx.signal);
+    if (ctx.signal?.aborted) return;
+    term = termSnapshot(school, new Date());
+    ctx.rerender();
+  } catch {
+    // The status line keeps the date alone when the school calendar is unavailable.
+  }
+}
+
 let data: HomeData = { loading: true };
+let term: Pick<HomeData, 'term' | 'nextBreak'> = {};
 
 export const homeView = {
   id: 'home',
   title: 'Home',
 
   footerHint(tabCount: number, cols = Number.POSITIVE_INFINITY, canScroll = false): string {
-    return passiveFooterHint(tabCount, cols, false, canScroll);
+    const login =
+      data.schedule === null ? `${glyph.enter()} ${t().timetable.homeLoginHelp}` : undefined;
+    return passiveFooterHint(tabCount, cols, false, canScroll, login);
+  },
+
+  shortcuts(): readonly { key: string; label: string }[] {
+    return data.schedule === null
+      ? [{ key: glyph.enter(), label: t().timetable.homeLoginHelp }]
+      : [];
+  },
+
+  handleKey(key: string, ctx: AppContext): void {
+    if ((key === '\r' || key === '\n') && data.schedule === null) {
+      ctx.navigate('schedule', { kind: 'login' });
+    }
   },
 
   scrollsBody(): boolean {
@@ -352,6 +433,7 @@ export const homeView = {
     if (cached) data = { ...data, ...calendarSnapshot(cached, weekAhead) };
     if (ctx.signal?.aborted) return;
     ctx.rerender();
+    void loadTerm(ctx);
 
     try {
       const cal = await loadCalendarOrThrow(ctx.signal);
@@ -379,6 +461,6 @@ export const homeView = {
   },
 
   render(ctx: AppContext): string[] {
-    return renderHome(data, new Date(), ctx.bodyRows, ctx.size.cols);
+    return renderHome({ ...data, ...term }, new Date(), ctx.bodyRows, ctx.size.cols);
   },
 } satisfies View;
