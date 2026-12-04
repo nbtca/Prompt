@@ -60,6 +60,46 @@ function derived(tone: Tone, s: string): string | undefined {
   return chalk.rgb(...toneCache.tones[tone])(s);
 }
 
+const BRAND: Rgb = [14, 165, 233];
+
+function surface(): { fg: Rgb; bg: Rgb } | undefined {
+  const colors = terminalColors();
+  return colors && chalk.level >= 3 && !process.env['NO_COLOR'] ? colors : undefined;
+}
+
+/** Paints a background behind styled text, reopening it after every reset inside so no span punches a hole. */
+function onBackground(s: string, color: Rgb): string {
+  const open = `\x1b[48;2;${color.join(';')}m`;
+  return open + s.replace(/\x1b\[(?:0|49)?m/g, (reset) => reset + open) + '\x1b[49m';
+}
+
+/** A background wash for the selected row: the brand colour mixed lightly into the terminal background. */
+export function selectionWash(s: string): string {
+  const colors = surface();
+  if (!colors) return s;
+  return onBackground(s, blend(BRAND, colors.bg, isLight(colors.bg) ? 0.1 : 0.16));
+}
+
+/** True when the terminal can show a panel floating over a dimmed page. */
+export function canLayer(): boolean {
+  return surface() !== undefined;
+}
+
+/** A page line pushed back behind an overlay: its text kept, its colour sunk toward the background. */
+export function sunk(line: string): string {
+  const colors = surface();
+  if (!colors) return line;
+  return chalk.rgb(...blend(colors.fg, colors.bg, 0.22))(line.replace(/\x1b\[[0-9;]*m/g, ''));
+}
+
+/** A raised surface for overlays: slightly lighter than the page on dark terminals, darker on light ones. */
+export function raised(s: string): string {
+  const colors = surface();
+  if (!colors) return s;
+  const toward: Rgb = isLight(colors.bg) ? [0, 0, 0] : [255, 255, 255];
+  return onBackground(s, blend(toward, colors.bg, isLight(colors.bg) ? 0.045 : 0.07));
+}
+
 /** True when the terminal reported a light background. */
 export function lightBackground(): boolean {
   const colors = terminalColors();

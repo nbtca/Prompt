@@ -1,4 +1,4 @@
-import { c, glyph, type, space, bodyEdge } from '../theme.js';
+import { c, glyph, type, space, bodyEdge, selectionWash } from '../theme.js';
 import {
   visualWidth,
   padEndV,
@@ -186,9 +186,22 @@ export function renderMenuOption(
     settling && arrival < 0.5 && prefix === prefixes[0]
       ? `${space.indent.slice(1)}${marker}  `
       : prefix;
-  return wrapAnsiToVisualWidth(`${label}${hint}`, contentWidth).map(
+  const lines = wrapAnsiToVisualWidth(`${label}${hint}`, contentWidth).map(
     (line, index) => `${index === 0 ? first : continuation}${line}`,
   );
+  return selected && !settling ? lines.map((line) => selectionBand(line, width)) : lines;
+}
+
+/** Lays the selected row on a faint wash of the brand colour, so focus reads without relying on the arrow. */
+function selectionBand(line: string, width: number): string {
+  const indent = visualWidth(space.indent);
+  if (!Number.isFinite(width) || !line.startsWith(space.indent) || visualWidth(line) <= indent) {
+    return line;
+  }
+  const edge = Math.min(bodyEdge(width), visualWidth(line) + 2);
+  const lead = line.slice(0, indent);
+  const rest = padEndV(line.slice(indent), edge - indent);
+  return lead + selectionWash(rest);
 }
 
 export function renderMenu(state: MenuState, cols = Number.POSITIVE_INFINITY, arrival = 1): string {

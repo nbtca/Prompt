@@ -21,6 +21,7 @@ import { eventsView } from './views/events.js';
 import { settingsView } from './views/settings.js';
 import { getAppTabs } from './tabs.js';
 import { renderHelp } from './help.js';
+import { layered } from './overlay.js';
 import { GlobalSearch, type SearchSources } from './search.js';
 import { REVEAL_FRAME_MS, REVEAL_MAX_MS, revealDuration, revealFrame } from './reveal.js';
 import { getCapabilities } from '../core/capabilities.js';
@@ -153,7 +154,7 @@ export async function runApp(): Promise<void> {
       glowing,
     );
     const activeTab = tabs.find((tab) => tab.id === view);
-    const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
+    const plan = planAmbient(view, active?.ambient?.(), resolveDecoration());
     const loadingNow = active?.isLoading?.() === true;
     if (!loadingNow) loadingSince = undefined;
     else loadingSince ??= Date.now();
@@ -163,7 +164,12 @@ export async function runApp(): Promise<void> {
       : search
         ? search.render(cols, ctx.bodyRows)
         : helpOpen
-          ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
+          ? layered(
+              withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows),
+              renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols),
+              cols,
+              ctx.bodyRows,
+            )
           : waiting
             ? []
             : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
