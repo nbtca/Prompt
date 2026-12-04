@@ -141,6 +141,14 @@ describe('wrapAnsiToVisualWidth', () => {
 });
 
 describe('wrapAnsiToVisualWidth kinsoku', () => {
+  it('keeps a two-em dash on one line', () => {
+    const text = '多数时候不用特意去查——正文里带链接的名词点开就是解释。';
+    for (let width = 8; width <= 40; width += 1) {
+      for (const line of wrapAnsiToVisualWidth(text, width))
+        expect(line.startsWith('—')).toBe(false);
+    }
+  });
+
   const sentence = '从创立到四部门的演变，关键节点直链存档原件；附历届领导表。';
 
   it('never leaves closing punctuation alone at the start of a line', () => {
