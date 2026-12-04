@@ -24,6 +24,7 @@ import { GlobalSearch, type SearchSources } from './search.js';
 import { REVEAL_FRAME_MS, revealDuration, revealFrame } from './reveal.js';
 import { getCapabilities } from '../core/capabilities.js';
 import { stripAnsi } from '../core/text.js';
+import { isAnimating } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
 import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
@@ -46,7 +47,7 @@ export async function runApp(): Promise<void> {
   let keyFlushTimer: ReturnType<typeof setTimeout> | undefined;
   let clockTimer: ReturnType<typeof setTimeout> | undefined;
   let busyTimer: ReturnType<typeof setTimeout> | undefined;
-  let revealTimer: ReturnType<typeof setTimeout> | undefined;
+  let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let revealAt: number | undefined;
   let heading = '';
   let followPage = false;
@@ -178,6 +179,7 @@ export async function runApp(): Promise<void> {
     painted = { cols: terminalCols, lines };
     if (patch) process.stdout.write(patch);
     scheduleBusyTick(active?.isBusy?.() === true);
+    if (isAnimating()) scheduleFrame();
   }
 
   function maxScroll(): number {
@@ -207,11 +209,15 @@ export async function runApp(): Promise<void> {
       revealAt = undefined;
       return frame;
     }
-    revealTimer ??= setTimeout(() => {
-      revealTimer = undefined;
+    scheduleFrame();
+    return revealFrame(frame, start, end, elapsed, ' '.repeat(terminalSize().cols));
+  }
+
+  function scheduleFrame(): void {
+    frameTimer ??= setTimeout(() => {
+      frameTimer = undefined;
       render();
     }, REVEAL_FRAME_MS);
-    return revealFrame(frame, start, end, elapsed, ' '.repeat(terminalSize().cols));
   }
 
   function scheduleBusyTick(busy: boolean): void {
@@ -495,8 +501,8 @@ export async function runApp(): Promise<void> {
       clockTimer = undefined;
     }
     scheduleBusyTick(false);
-    clearTimeout(revealTimer);
-    revealTimer = undefined;
+    clearTimeout(frameTimer);
+    frameTimer = undefined;
     revealAt = undefined;
     try {
       leave();

@@ -19,6 +19,17 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+let animateUntil = 0;
+
+export function animateFor(durationMs: number, now = Date.now()): void {
+  if (getCapabilities().reducedMotion) return;
+  animateUntil = Math.max(animateUntil, now + durationMs);
+}
+
+export function isAnimating(now = Date.now()): boolean {
+  return now < animateUntil;
+}
+
 export interface RevealOptions {
   reducedMotion?: boolean;
   stepMs?: number;
