@@ -1,3 +1,4 @@
+import { confirmation } from '../../core/motion.js';
 import {
   campusIsoDate,
   createTimetableSchedule,
@@ -66,6 +67,7 @@ export interface ScheduleViewState {
   errorMessage?: string;
   statusMessage?: string;
   exportedPath?: string;
+  exportedAt?: number;
   idField?: TextField;
   passwordField?: TextField;
   weekOneField?: TextField;
@@ -358,9 +360,10 @@ function hubStatusLines(state: ScheduleViewState, cols: number): string[] {
     const template = t().timetable.exportSaved;
     const path = sanitizeTerminalLine(state.exportedPath);
     const room = lineBudget(cols) - visualWidth(space.indent + fmt(template, { path: '' }));
+    const paint = (text: string) => confirmation(text, state.exportedAt);
     return room < MIN_PATH_COLS
-      ? hintLines(fmt(template, { path }), cols)
-      : [hint(fmt(template, { path: middleClip(path, room) }))];
+      ? wrapAnsiWithIndent(paint(fmt(template, { path })), cols, space.indent)
+      : [`${space.indent}${paint(fmt(template, { path: middleClip(path, room) }))}`];
   }
   return state.statusMessage ? hintLines(state.statusMessage, cols) : [];
 }

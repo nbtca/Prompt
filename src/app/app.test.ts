@@ -49,7 +49,7 @@ vi.mock('../core/capabilities.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Capabilities>();
   return {
     ...actual,
-    getCapabilities: () => ({ ...actual.getCapabilities(), reducedMotion: true }),
+    getCapabilities: () => ({ ...actual.getCapabilities(), reducedMotion: true, motion: 'none' }),
   };
 });
 
@@ -159,6 +159,20 @@ describe('runApp terminal lifecycle', () => {
     expect(process.exitCode).toBe(exitCode);
     expect(setRawMode.mock.calls).toEqual([[true], [false]]);
     expect(writtenOutput().split(ansi.leaveAlt)).toHaveLength(2);
+  });
+
+  it('wraps every frame in synchronized output so terminals never paint half of one', async () => {
+    const running = runApp();
+    process.stdin.emit('data', Buffer.from('q'));
+    await running;
+    const frames = stdoutWrite.mock.calls
+      .map(([chunk]) => String(chunk))
+      .filter((chunk) => chunk.includes(ansi.home) || chunk.includes('\x1b[2;1H'));
+    expect(frames.length).toBeGreaterThan(0);
+    for (const frame of frames) {
+      expect(frame.startsWith(ansi.beginSync)).toBe(true);
+      expect(frame.endsWith(ansi.endSync)).toBe(true);
+    }
   });
 
   it('scrolls the help overlay and quits from it', async () => {

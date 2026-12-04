@@ -31,7 +31,7 @@ import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
-const TAB_GLOW_MS = 360;
+const TAB_GLOW_MS = 240;
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -184,7 +184,7 @@ export async function runApp(): Promise<void> {
     const lines = revealing(frame, header.length, Math.max(header.length, rows - footer.length));
     const patch = diffFrame(painted?.cols === terminalCols ? painted.lines : undefined, lines);
     painted = { cols: terminalCols, lines };
-    if (patch) process.stdout.write(patch);
+    if (patch) process.stdout.write(ansi.beginSync + patch + ansi.endSync);
     scheduleBusyTick(active?.isBusy?.() === true);
     if (needsFrame()) scheduleFrame();
   }
@@ -413,6 +413,7 @@ export async function runApp(): Promise<void> {
 
   function onKey(data: Buffer): void {
     clearKeyFlush();
+    revealAt = undefined;
     dispatchKeys(keyDecoder.write(data));
     if (!running || suspended || !keyDecoder.hasPending) return;
     keyFlushTimer = setTimeout(() => {
@@ -455,7 +456,7 @@ export async function runApp(): Promise<void> {
     scroll = 0;
     if (id !== view) {
       startReveal();
-      if (!getCapabilities().reducedMotion) {
+      if (getCapabilities().motion !== 'none') {
         tabGlowAt = Date.now();
         animateFor(TAB_GLOW_MS);
       }

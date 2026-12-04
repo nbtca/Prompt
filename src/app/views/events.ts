@@ -1,3 +1,4 @@
+import { startConfirmation } from '../../core/motion.js';
 import type { Calendar, CalendarEvent } from '@nbtca/nbtcal';
 import type { AppContext, View, ViewIntent } from '../view.js';
 import type { SearchSources } from '../search.js';
@@ -439,6 +440,8 @@ export const eventsView = {
               ? `${t().calendar.exportSuccess}: ${res.path}`
               : `${t().calendar.exportError}: ${res.error ?? ''}`,
           };
+          if (res.ok) state.statusAt = startConfirmation();
+          else delete state.statusAt;
         }
         return;
       }

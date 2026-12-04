@@ -1,3 +1,4 @@
+import { startConfirmation } from '../../core/motion.js';
 import path from 'node:path';
 import {
   createNbtTimetableClient,
@@ -879,7 +880,7 @@ export const scheduleView = {
             });
             const out = `timetable-${hubKey}.ics`;
             writePrivateIcs(out, ics);
-            state = { ...state, exportedPath: path.resolve(out) };
+            state = { ...state, exportedPath: path.resolve(out), exportedAt: startConfirmation() };
             delete state.statusMessage;
           } catch (error) {
             state = { ...state, statusMessage: safeMessage(error) };

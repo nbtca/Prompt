@@ -1,5 +1,7 @@
 import { getCapabilities } from './capabilities.js';
 import { ansi } from './canvas.js';
+import chalk from 'chalk';
+import { c, type } from './theme.js';
 
 const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -22,7 +24,7 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 let animateUntil = 0;
 
 export function animateFor(durationMs: number, now = Date.now()): void {
-  if (getCapabilities().reducedMotion) return;
+  if (getCapabilities().motion === 'none') return;
   animateUntil = Math.max(animateUntil, now + durationMs);
 }
 
@@ -45,6 +47,31 @@ export function easeOut(
   if (startedAt === undefined || reduced) return 1;
   const t = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
   return 1 - (1 - t) ** 3;
+}
+
+const CONFIRM_HOLD_MS = 1200;
+const CONFIRM_FADE_MS = 240;
+
+export function confirmation(
+  text: string,
+  shownAt: number | undefined,
+  now = Date.now(),
+  motion = getCapabilities().motion,
+): string {
+  const settled = (): string => type.muted(text);
+  if (shownAt === undefined) return settled();
+  if (motion === 'none') return c.success(text);
+  const elapsed = now - shownAt;
+  if (elapsed >= CONFIRM_HOLD_MS + CONFIRM_FADE_MS) return settled();
+  if (chalk.level < 3) return elapsed < CONFIRM_HOLD_MS ? c.success(text) : settled();
+  const t = Math.max(0, elapsed - CONFIRM_HOLD_MS) / CONFIRM_FADE_MS;
+  const mix = (from: number, to: number): number => Math.round(from + (to - from) * t);
+  return chalk.rgb(mix(34, 124), mix(197, 133), mix(94, 148))(text);
+}
+
+export function startConfirmation(now = Date.now()): number {
+  animateFor(CONFIRM_HOLD_MS + CONFIRM_FADE_MS, now);
+  return now;
 }
 
 export interface RevealOptions {
