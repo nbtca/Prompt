@@ -38,7 +38,8 @@
   "keywords": [
     "cli",
     "terminal",
-    "welcome",
+    "timetable",
+    "student",
     "nbtca",
     "community",
     "calendar",
@@ -80,5 +81,5 @@
     "url": "https://github.com/nbtca/Prompt/issues"
   },
   "homepage": "https://github.com/nbtca/Prompt#readme",
-  "description": "Terminal information system for the NBTCA community"
+  "description": "Timetable, exams, grades, club events, and the NBTCA knowledge base in one terminal app"
 }
