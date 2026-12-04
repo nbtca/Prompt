@@ -1,4 +1,4 @@
-import { type, space, bodyEdge } from '../../core/theme.js';
+import { type, space, bodyEdge, glyph } from '../../core/theme.js';
 import { fmt, t } from '../../i18n/index.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import { offlineNotice } from '../chrome.js';
@@ -55,7 +55,11 @@ function renderReader(render: (width: number, wide: number) => string[], cols: n
   const measure = Math.min(READING_MEASURE, room);
   const offset = Math.floor((room - measure) / 2);
   const margin = space.indent + ' '.repeat(offset);
-  return render(measure, room - offset).map((line) => (line ? `${margin}${line}` : ''));
+  const body = render(measure, room - offset).map((line) => (line ? `${margin}${line}` : ''));
+  const mark = `${glyph.rule().repeat(2)} ${t().docs.readerEnd} ${glyph.rule().repeat(2)}`;
+  const pad = ' '.repeat(Math.max(0, Math.floor((measure - visualWidth(mark)) / 2)));
+  const fits = body.length > 0 && visualWidth(mark) <= measure;
+  return fits ? [...body, '', `${margin}${pad}${type.muted(mark)}`] : body;
 }
 
 function listFieldForState(state: DocsViewState): ListField | undefined {

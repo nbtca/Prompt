@@ -213,6 +213,7 @@
     "loadingFile": "正在加载",
     "readerLinksTitle": "跳转到",
     "readerLinksHint": "链接",
+    "readerEnd": "全文完",
     "readerNoLinks": "本页没有指向其他文档的链接",
     "offlineError": "无法加载文档目录，可能是网络没有连接。",
     "offlineHint": "请稍后重试，或者到 https://docs.nbtca.space 阅读",

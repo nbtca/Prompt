@@ -213,6 +213,7 @@
     "loadingFile": "Loading",
     "readerLinksTitle": "Jump to",
     "readerLinksHint": "links",
+    "readerEnd": "End of document",
     "readerNoLinks": "This page has no links to other docs",
     "offlineError": "Couldn't load the docs. You may be offline.",
     "offlineHint": "Try again later, or read them at https://docs.nbtca.space",

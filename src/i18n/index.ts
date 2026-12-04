@@ -197,6 +197,7 @@ export interface Translations {
     mermaidHint: string;
     readerLinksTitle: string;
     readerLinksHint: string;
+    readerEnd: string;
     readerNoLinks: string;
     offlineError: string;
     offlineHint: string;
