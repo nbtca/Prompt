@@ -372,7 +372,15 @@ function shrinkWidths(
   }
   const wants = ideal.map((w, i) => w - (base[i] ?? 0));
   const wanted = wants.reduce((a, b) => a + b, 0);
-  return base.map((b, i) => b + Math.floor(((wants[i] ?? 0) * spare) / wanted));
+  const widths = base.map((b, i) => b + Math.floor(((wants[i] ?? 0) * spare) / wanted));
+  let left = available - widths.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % widths.length) {
+    if ((widths[i] ?? 0) < (ideal[i] ?? 0)) {
+      widths[i] = (widths[i] ?? 0) + 1;
+      left -= 1;
+    }
+  }
+  return widths;
 }
 
 const GRID_SEP_W = 3;
