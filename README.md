@@ -23,8 +23,9 @@ Or try it without installing: `npx @nbtca/prompt`.
 ## Interactive mode
 
 `nbtca` opens a full-screen client. Press `1`–`5` or `Tab` to switch tabs, `/`
-to search events, docs, and your courses from any tab, and `?` to list every
-key on the current page. The first launch asks for your language and whether
+to search events, docs, and your courses from any tab (pinyin initials work,
+so `gdsx` finds 高等数学), `Ctrl+O` to go back to
+where you searched from, and `?` to list every key on the current page. The first launch asks for your language and whether
 your terminal shows Unicode symbols.
 
 - **Home**: the date and teaching week, today's classes, and the next club
@@ -48,7 +49,9 @@ your terminal shows Unicode symbols.
   fullest day, the course and room you saw most, and club events held in the
   same weeks. Near the end of term, Home tells you the recap is ready.
 - **Events**: a countdown to the next event, plus week and month views, search,
-  history, and a one-year activity heatmap. Tall terminals also draw the past
+  history, and a one-year activity heatmap. Subscribe in your calendar hands
+  `webcal://ical.nbtca.space` to your calendar app, which then keeps the club
+  calendar up to date by itself. Tall terminals also draw the past
   year as a star map: one star per event, colored by kind, with nearby events
   of a kind joined into constellations.
 - **Docs**: read and search the knowledge base. It works even when GitHub is
@@ -73,6 +76,9 @@ subject to the local cache's 4 MiB size limit.
 
 ```text
 nbtca events [--today|--week|--month] [--search=<q>] [--json]
+nbtca events --subscribe [--open]
+nbtca today [--json]
+nbtca remind [--before=<minutes>]
 nbtca schedule login|terms|export|logout
 nbtca exams [--term=2025-2] [--json] [--one-shot]
 nbtca exams --output=exams.ics [--term=2025-2]
@@ -112,6 +118,16 @@ module owns academic queries, parsing, calendar conversion and ICS serialization
 
 Prompt never stores your password. A saved campus session gets user-only file
 permissions. See [SECURITY.md](SECURITY.md).
+
+## Reminders
+
+`nbtca remind` stays running and reminds you before each class and club event
+today, 10 minutes ahead by default. Change the lead with `--before=5`. Each
+reminder prints a line, rings the bell, and asks the terminal for a desktop
+notification. iTerm2, WezTerm, Ghostty, Kitty, Windows Terminal, GNOME
+Terminal, and foot show one. Inside tmux, run `tmux set -g allow-passthrough
+on` first. Like `nbtca today`, it reads the saved timetable and events feed,
+and it refreshes the feed every 30 minutes.
 
 ## Shell prompt
 

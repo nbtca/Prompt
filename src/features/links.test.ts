@@ -33,6 +33,17 @@ async function startLaunch(child: ChildProcess): Promise<{ result: Promise<boole
 }
 
 describe('launchBrowserUrl', () => {
+  it('hands a webcal subscription to the system handler, and refuses other schemes', async () => {
+    const child = new ChildProcess();
+    vi.mocked(spawn).mockReturnValueOnce(child);
+    const result = launchBrowserUrl('webcal://ical.nbtca.space');
+    await Promise.resolve();
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBe(true);
+    expect(vi.mocked(spawn).mock.calls[0]?.[1]).toContain('webcal://ical.nbtca.space');
+    await expect(launchBrowserUrl('file:///etc/passwd')).resolves.toBe(false);
+  });
+
   it('accepts a launcher that closes successfully', async () => {
     const child = new ChildProcess();
     const { result } = await startLaunch(child);

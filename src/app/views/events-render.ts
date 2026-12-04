@@ -33,6 +33,7 @@ export interface EventsViewState {
   statusMessage?: string;
   statusAt?: number;
   stale?: boolean;
+  staleSince?: Date;
   nextEvent?: Event;
   heatmapBuckets?: HeatmapBucket[];
   heatmapCursor?: string;
@@ -113,7 +114,19 @@ function renderHubBody(
   const rows = Number.isFinite(bodyRows)
     ? Math.max(0, Math.floor(bodyRows))
     : Number.POSITIVE_INFINITY;
-  if (state.stale) lines.push(...offlineNotice(cols ?? Number.POSITIVE_INFINITY));
+  if (state.stale) lines.push(...offlineNotice(cols ?? Number.POSITIVE_INFINITY, state.staleSince));
+  if (state.statusMessage) {
+    lines.push(
+      ...wrapAnsiWithIndent(
+        state.statusAt === undefined
+          ? type.hint(state.statusMessage)
+          : confirmation(state.statusMessage, state.statusAt),
+        cols ?? Number.POSITIVE_INFINITY,
+        space.indent,
+      ),
+      '',
+    );
+  }
   const banner = renderCountdownBanner(state.nextEvent, now, cols);
   if (banner) lines.push(...banner.split('\n'), '');
   const buckets = state.heatmapBuckets;
@@ -181,7 +194,9 @@ export function renderEvents(
   cols?: number,
 ): string[] {
   const trans = t();
-  const notice = state.stale ? offlineNotice(cols ?? Number.POSITIVE_INFINITY) : [];
+  const notice = state.stale
+    ? offlineNotice(cols ?? Number.POSITIVE_INFINITY, state.staleSince)
+    : [];
   switch (state.mode) {
     case 'loading':
       return loadingStateLines(trans.calendar.loading, cols, bodyRows);

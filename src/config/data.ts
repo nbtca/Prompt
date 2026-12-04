@@ -24,6 +24,7 @@ export const URLS = {
   docs: 'https://docs.nbtca.space',
   repair: 'https://nbtca.space/repair',
   calendar: 'https://ical.nbtca.space',
+  calendarSubscribe: 'webcal://ical.nbtca.space',
   email: 'contact@nbtca.space',
   cloud: 'https://cloud.nbtca.space',
   mirror: 'https://i.nbtca.space',

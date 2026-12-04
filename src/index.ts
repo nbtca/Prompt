@@ -10,6 +10,12 @@ if (argv.includes('--plain')) {
 if (argv[0] === 'prompt' && !argv.includes('--help')) {
   const { runPromptCommand } = await import('./prompt.js');
   process.exitCode = runPromptCommand(argv.slice(1));
+} else if (argv[0] === 'remind' && !argv.includes('--help')) {
+  const { runRemindCommand } = await import('./remind.js');
+  process.exitCode = await runRemindCommand(argv.slice(1));
+} else if (argv[0] === 'today' && !argv.includes('--help')) {
+  const { runTodayCommand } = await import('./today.js');
+  process.exitCode = runTodayCommand(argv.slice(1));
 } else {
   await import('./cli.js');
 }

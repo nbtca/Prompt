@@ -1,3 +1,4 @@
+import { matchesInitials } from '../core/pinyin.js';
 import type { Calendar, CalendarEvent } from '@nbtca/nbtcal';
 import { addLocalDays } from '../core/calendar-day.js';
 import { fmt, t } from '../i18n/index.js';
@@ -74,10 +75,9 @@ export function monthRange(now: Date): { start: Date; end: Date } {
 export function filterEvents(events: CalendarEvent[], query: string): CalendarEvent[] {
   const q = query.trim().toLowerCase();
   if (!q) return events;
-  return events.filter(
-    (e) =>
-      (e.title ?? '').toLowerCase().includes(q) || (e.location ?? '').toLowerCase().includes(q),
-  );
+  const hit = (text: string | null | undefined): boolean =>
+    (text ?? '').toLowerCase().includes(q) || matchesInitials(text ?? '', q);
+  return events.filter((e) => hit(e.title) || hit(e.location));
 }
 
 export interface Countdown {

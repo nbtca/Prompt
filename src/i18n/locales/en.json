@@ -9,7 +9,9 @@
     "current": "current",
     "moreAbove": "{count} more above",
     "moreBelow": "{count} more below",
-    "offline": "Refresh failed; showing cache"
+    "offline": "Refresh failed; showing cache",
+    "offlineSince": "Refresh failed; showing data from {age}",
+    "justNow": "just now"
   },
   "almanac": {
     "chunfen": "Spring Equinox",
@@ -61,7 +63,8 @@
     "close": "Esc or ? to close",
     "hint": "? keys",
     "scrollOrMove": "Move or scroll",
-    "search": "Search everything"
+    "search": "Search everything",
+    "jumpBack": "Back to where you searched from"
   },
   "menu": {
     "home": "Home",
@@ -128,6 +131,9 @@
     },
     "pastLoading": "Loading past events...",
     "pastEvents": "Past Events",
+    "subscribe": "Subscribe in your calendar",
+    "subscribeOpened": "Sent to your calendar app: {url}",
+    "subscribeManual": "Add this subscription in your calendar app: {url}",
     "pastEventsDesc": "Recent activity history",
     "noPastEvents": "No past events in the last year",
     "viewPastDetail": "Select an event for details:",
@@ -576,6 +582,7 @@
     "cmdSchedule": "Personal timetable login, term lookup and ICS export",
     "flagVersion": "Show version",
     "flagHelp": "Show help",
+    "flagSubscribe": "Print the club calendar subscription URL; add --open to send it to your calendar app (events)",
     "flagOpen": "Open in browser (URL commands)",
     "flagJson": "JSON output (events, status)",
     "flagToday": "Today only (events)",
@@ -609,6 +616,8 @@
     "requiresTty": "Interactive mode requires a TTY terminal.",
     "requiresTtyHint": "Use `nbtca --help` for command mode.",
     "cmdPrompt": "Print the current or next class for a shell prompt",
+    "cmdToday": "Classes and events left today",
+    "cmdRemind": "Keep running and remind you before classes and events",
     "flagShell": "Print the setup line for fish, zsh, bash, or tmux"
   },
   "prompt": {
@@ -626,6 +635,20 @@
     "groupDocs": "Docs",
     "groupCourses": "Courses",
     "docsOffline": "Docs search covers cached documents only"
+  },
+  "today": {
+    "class": "Class",
+    "event": "Event",
+    "allDay": "All day",
+    "now": "· now",
+    "empty": "Nothing left today"
+  },
+  "remind": {
+    "watching": "Reminding you {minutes} minutes before each class and event. Press Ctrl+C to stop.",
+    "classTitle": "Class soon",
+    "eventTitle": "Event soon",
+    "body": "{what} starts at {time}, in {minutes} min",
+    "invalidBefore": "--before needs a whole number of minutes from 1 to 120."
   },
   "welcome": {
     "title": "Welcome to NBTCA Prompt",

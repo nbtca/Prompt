@@ -67,6 +67,7 @@ const KNOWN_FLAGS = new Set([
   '--help',
   '--version',
   '--open',
+  '--subscribe',
   '--json',
   '--plain',
   '--no-logo',
@@ -174,6 +175,8 @@ function getAllowedFlagsFor(command?: string): Set<string> {
       allowed.add('--heatmap');
       allowed.add('--week');
       allowed.add('--month');
+      allowed.add('--subscribe');
+      allowed.add('--open');
       return allowed;
     case 'status':
       allowed.add('--json');
@@ -254,6 +257,8 @@ function printHelp(): void {
   console.log(`  status         ${trans.menu.statusDesc}`);
   console.log('  schedule <login|logout|status|terms|export>');
   console.log(`                 ${c.cmdSchedule}`);
+  console.log(`  today          ${c.cmdToday}`);
+  console.log(`  remind         ${c.cmdRemind}`);
   console.log(`  prompt         ${c.cmdPrompt}`);
   console.log(`  exams          ${trans.records.exams}`);
   console.log(`  grades         ${trans.records.grades}`);
@@ -269,6 +274,7 @@ function printHelp(): void {
   console.log(`  --version          ${c.flagVersion}`);
   console.log(`  --help             ${c.flagHelp}`);
   console.log(`  --open             ${c.flagOpen}`);
+  console.log(`  --subscribe        ${c.flagSubscribe}`);
   console.log(`  --json             ${c.flagJson}`);
   console.log(`  --heatmap          ${c.flagHeatmap}`);
   console.log(`  --today            ${c.flagToday}`);
@@ -291,6 +297,13 @@ function printHelp(): void {
 }
 
 async function runEventsCommand(flags: Set<string>): Promise<void> {
+  if (flags.has('--subscribe')) {
+    console.log(URLS.calendarSubscribe);
+    if (flags.has('--open') && !(await openUrlInBrowser(URLS.calendarSubscribe))) {
+      process.exitCode = 1;
+    }
+    return;
+  }
   const searchFlag = Array.from(flags).find((flag) => flag.startsWith('--search='));
   const nextFlag = Array.from(flags).find((flag) => flag.startsWith('--next='));
   const rangeFlags = ['--today', '--week', '--month'].filter((flag) => flags.has(flag));

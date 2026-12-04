@@ -53,6 +53,15 @@ export function touchFeedCache(name: string, validators: FeedValidators, dir?: s
   }
 }
 
+// The .ics mtime is touched on a 304 too, so it dates the last check, not the last change.
+export function feedCacheCheckedAt(name: string, dir?: string): Date | undefined {
+  try {
+    return fs.statSync(path.join(dir ?? getStateDir(), `${name}.ics`)).mtime;
+  } catch {
+    return undefined;
+  }
+}
+
 export function loadFeedCache(name: string, dir?: string): FeedCache | null {
   try {
     const source = dir ?? getStateDir();

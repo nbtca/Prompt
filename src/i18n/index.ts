@@ -22,6 +22,8 @@ export interface Translations {
     moreAbove: string;
     moreBelow: string;
     offline: string;
+    offlineSince: string;
+    justNow: string;
   };
   menu: {
     home: string;
@@ -76,6 +78,7 @@ export interface Translations {
     hint: string;
     scrollOrMove: string;
     search: string;
+    jumpBack: string;
   };
   calendar: {
     recurringLegend: string;
@@ -115,6 +118,9 @@ export interface Translations {
     };
     pastLoading: string;
     pastEvents: string;
+    subscribe: string;
+    subscribeOpened: string;
+    subscribeManual: string;
     pastEventsDesc: string;
     noPastEvents: string;
     viewPastDetail: string;
@@ -253,6 +259,8 @@ export interface Translations {
   records: typeof englishTranslationSchema.records;
   search: typeof englishTranslationSchema.search;
   welcome: typeof englishTranslationSchema.welcome;
+  today: typeof englishTranslationSchema.today;
+  remind: typeof englishTranslationSchema.remind;
   timetable: {
     homeLoginKey: string;
     homeLoginKeyCompact: string;
@@ -499,6 +507,7 @@ export interface Translations {
     flagVersion: string;
     flagHelp: string;
     flagOpen: string;
+    flagSubscribe: string;
     flagJson: string;
     flagToday: string;
     flagWeek: string;
@@ -531,6 +540,8 @@ export interface Translations {
     requiresTty: string;
     requiresTtyHint: string;
     cmdPrompt: string;
+    cmdToday: string;
+    cmdRemind: string;
     flagShell: string;
   };
   prompt: {

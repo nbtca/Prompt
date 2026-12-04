@@ -17,6 +17,8 @@ import { pickIcon } from '../../core/icons.js';
 import { padEndV, visualWidth } from '../../core/text.js';
 import type { MenuOption } from '../../core/components/menu.js';
 import { fmt, t } from '../../i18n/index.js';
+import { launchBrowserUrl } from '../../features/links.js';
+import { URLS } from '../../config/data.js';
 import {
   eventTimeRange,
   eventWhen,
@@ -26,6 +28,7 @@ import {
   recurringMark,
   toDisplayEvent,
   yearHeatmap,
+  calendarCheckedAt,
 } from '../../features/calendar.js';
 import { heatmapRange, shiftHeatmapDay } from '../../features/calendar-heatmap.js';
 import {
@@ -40,6 +43,7 @@ import {
 let state: EventsViewState = { mode: 'loading' };
 let calendar: Calendar | null = null;
 let stale = false;
+let staleSince: Date | undefined;
 let currentList: CalendarEvent[] = [];
 let listState: EventsViewState | undefined;
 let hubField: ListField | undefined;
@@ -62,11 +66,27 @@ function buildHubField(selected: string | undefined, heatmapInline: boolean): Li
       value: 'heatmap',
       label: heatmapInline ? trans.calendar.heatmap.inspect : trans.calendar.heatmap.title,
     },
+    { value: 'subscribe', label: trans.calendar.subscribe, hint: URLS.calendarSubscribe },
   ];
   hubValues = options.map((option) => option.value);
   hubHeatmapInline = heatmapInline;
   const initialIndex = Math.max(0, selected === undefined ? 0 : hubValues.indexOf(selected));
   return new ListField({ title: trans.calendar.browse, options, initialIndex });
+}
+
+async function subscribe(ctx: AppContext): Promise<void> {
+  const trans = t().calendar;
+  const opened = await launchBrowserUrl(URLS.calendarSubscribe);
+  if (state.mode !== 'hub') return;
+  state = {
+    ...state,
+    statusMessage: fmt(opened ? trans.subscribeOpened : trans.subscribeManual, {
+      url: URLS.calendarSubscribe,
+    }),
+  };
+  if (opened) state.statusAt = startConfirmation();
+  else delete state.statusAt;
+  ctx.rerender();
 }
 
 function selectedHubValue(): string | undefined {
@@ -230,6 +250,7 @@ export const eventsView = {
       if (ctx.signal?.aborted) return;
       calendar = loaded.calendar;
       stale = loaded.stale;
+      staleSince = stale ? calendarCheckedAt() : undefined;
       goToHub();
     } catch {
       if (ctx.signal?.aborted) return;
@@ -248,7 +269,7 @@ export const eventsView = {
     state.listField?.setMaxVisible(computeMaxVisible(ctx.bodyRows));
     syncHubField(ctx.bodyRows);
     return renderEvents(
-      stale ? { ...state, stale } : state,
+      stale ? { ...state, stale, ...(staleSince ? { staleSince } : {}) } : state,
       new Date(),
       ctx.bodyRows,
       ctx.size.cols,
@@ -384,6 +405,10 @@ export const eventsView = {
             pastEvents(calendar, now),
             trans.calendar.noPastEvents,
           );
+          return;
+        }
+        if (result.selected === 'subscribe') {
+          void subscribe(ctx);
           return;
         }
         if (result.selected === 'heatmap') {

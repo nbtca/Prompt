@@ -9,7 +9,9 @@
     "current": "当前",
     "moreAbove": "上方还有 {count} 项",
     "moreBelow": "下方还有 {count} 项",
-    "offline": "无法刷新，显示上次获取的内容"
+    "offline": "无法刷新，显示上次获取的内容",
+    "offlineSince": "无法刷新，显示{age}获取的内容",
+    "justNow": "刚才"
   },
   "almanac": {
     "chunfen": "春分",
@@ -61,7 +63,8 @@
     "close": "Esc 或 ? 关闭",
     "hint": "? 快捷键",
     "scrollOrMove": "移动选择或滚动",
-    "search": "全局搜索"
+    "search": "全局搜索",
+    "jumpBack": "回到搜索前的位置"
   },
   "menu": {
     "home": "首页",
@@ -128,6 +131,9 @@
     },
     "pastLoading": "正在加载历史活动...",
     "pastEvents": "历史活动",
+    "subscribe": "订阅到日历",
+    "subscribeOpened": "已交给日历应用订阅：{url}",
+    "subscribeManual": "在日历应用里添加订阅：{url}",
     "pastEventsDesc": "近期活动记录",
     "noPastEvents": "近一年没有已结束的活动",
     "viewPastDetail": "选择活动查看详情：",
@@ -577,6 +583,7 @@
     "flagVersion": "显示版本号",
     "flagHelp": "显示帮助",
     "flagOpen": "在浏览器中打开（URL 命令）",
+    "flagSubscribe": "输出社团日历的订阅地址，配合 --open 交给日历应用（events）",
     "flagJson": "JSON 输出（events, status）",
     "flagToday": "仅显示今日（events）",
     "flagWeek": "本周活动",
@@ -609,6 +616,8 @@
     "requiresTty": "交互模式需要 TTY 终端。",
     "requiresTtyHint": "使用 `nbtca --help` 查看命令模式。",
     "cmdPrompt": "为 shell 提示符输出正在上或即将开始的课",
+    "cmdToday": "今天还剩的课和活动",
+    "cmdRemind": "保持运行，在上课和活动开始前提醒",
     "flagShell": "输出接入 fish、zsh、bash 或 tmux 的配置"
   },
   "prompt": {
@@ -626,6 +635,20 @@
     "groupDocs": "文档",
     "groupCourses": "课程",
     "docsOffline": "文档只搜索已缓存的内容"
+  },
+  "today": {
+    "class": "课",
+    "event": "活动",
+    "allDay": "全天",
+    "now": "· 进行中",
+    "empty": "今天没有剩下的课和活动"
+  },
+  "remind": {
+    "watching": "开始提醒：上课和活动开始前 {minutes} 分钟通知你。按 Ctrl+C 停止。",
+    "classTitle": "上课提醒",
+    "eventTitle": "活动提醒",
+    "body": "{what}，{time} 开始，还有 {minutes} 分钟",
+    "invalidBefore": "--before 需要 1 到 120 之间的整数分钟。"
   },
   "welcome": {
     "title": "欢迎使用 NBTCA Prompt",
