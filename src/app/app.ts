@@ -31,7 +31,7 @@ import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
-const TAB_GLOW_MS = 360;
+const TAB_GLOW_MS = 240;
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -413,6 +413,7 @@ export async function runApp(): Promise<void> {
 
   function onKey(data: Buffer): void {
     clearKeyFlush();
+    revealAt = undefined;
     dispatchKeys(keyDecoder.write(data));
     if (!running || suspended || !keyDecoder.hasPending) return;
     keyFlushTimer = setTimeout(() => {
