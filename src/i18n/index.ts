@@ -117,6 +117,9 @@ export interface Translations {
     };
     pastLoading: string;
     pastEvents: string;
+    subscribe: string;
+    subscribeOpened: string;
+    subscribeManual: string;
     pastEventsDesc: string;
     noPastEvents: string;
     viewPastDetail: string;
@@ -502,6 +505,7 @@ export interface Translations {
     flagVersion: string;
     flagHelp: string;
     flagOpen: string;
+    flagSubscribe: string;
     flagJson: string;
     flagToday: string;
     flagWeek: string;

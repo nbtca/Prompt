@@ -17,6 +17,8 @@ import { pickIcon } from '../../core/icons.js';
 import { padEndV, visualWidth } from '../../core/text.js';
 import type { MenuOption } from '../../core/components/menu.js';
 import { fmt, t } from '../../i18n/index.js';
+import { launchBrowserUrl } from '../../features/links.js';
+import { URLS } from '../../config/data.js';
 import {
   eventTimeRange,
   eventWhen,
@@ -64,11 +66,27 @@ function buildHubField(selected: string | undefined, heatmapInline: boolean): Li
       value: 'heatmap',
       label: heatmapInline ? trans.calendar.heatmap.inspect : trans.calendar.heatmap.title,
     },
+    { value: 'subscribe', label: trans.calendar.subscribe, hint: URLS.calendarSubscribe },
   ];
   hubValues = options.map((option) => option.value);
   hubHeatmapInline = heatmapInline;
   const initialIndex = Math.max(0, selected === undefined ? 0 : hubValues.indexOf(selected));
   return new ListField({ title: trans.calendar.browse, options, initialIndex });
+}
+
+async function subscribe(ctx: AppContext): Promise<void> {
+  const trans = t().calendar;
+  const opened = await launchBrowserUrl(URLS.calendarSubscribe);
+  if (state.mode !== 'hub') return;
+  state = {
+    ...state,
+    statusMessage: fmt(opened ? trans.subscribeOpened : trans.subscribeManual, {
+      url: URLS.calendarSubscribe,
+    }),
+  };
+  if (opened) state.statusAt = startConfirmation();
+  else delete state.statusAt;
+  ctx.rerender();
 }
 
 function selectedHubValue(): string | undefined {
@@ -387,6 +405,10 @@ export const eventsView = {
             pastEvents(calendar, now),
             trans.calendar.noPastEvents,
           );
+          return;
+        }
+        if (result.selected === 'subscribe') {
+          void subscribe(ctx);
           return;
         }
         if (result.selected === 'heatmap') {

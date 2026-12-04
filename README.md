@@ -48,7 +48,9 @@ your terminal shows Unicode symbols.
   fullest day, the course and room you saw most, and club events held in the
   same weeks. Near the end of term, Home tells you the recap is ready.
 - **Events**: a countdown to the next event, plus week and month views, search,
-  history, and a one-year activity heatmap. Tall terminals also draw the past
+  history, and a one-year activity heatmap. Subscribe in your calendar hands
+  `webcal://ical.nbtca.space` to your calendar app, which then keeps the club
+  calendar up to date by itself. Tall terminals also draw the past
   year as a star map: one star per event, colored by kind, with nearby events
   of a kind joined into constellations.
 - **Docs**: read and search the knowledge base. It works even when GitHub is
@@ -73,6 +75,8 @@ subject to the local cache's 4 MiB size limit.
 
 ```text
 nbtca events [--today|--week|--month] [--search=<q>] [--json]
+nbtca events --subscribe [--open]
+nbtca today [--json]
 nbtca schedule login|terms|export|logout
 nbtca exams [--term=2025-2] [--json] [--one-shot]
 nbtca exams --output=exams.ics [--term=2025-2]

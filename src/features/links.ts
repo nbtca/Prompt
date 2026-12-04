@@ -46,7 +46,7 @@ function browserCommand(url: string): [string, string[]] {
 }
 
 export async function launchBrowserUrl(url: string): Promise<boolean> {
-  if (!/^https?:\/\//i.test(url)) return false;
+  if (!/^(?:https?|webcal):\/\//i.test(url)) return false;
   try {
     const [command, args] = browserCommand(url);
     const child = spawn(command, args, { stdio: 'ignore', detached: true });
