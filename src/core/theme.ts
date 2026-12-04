@@ -50,7 +50,8 @@ export const c = {
 
   label: (s: string) => chalk.bold.cyan(s),
   url: (s: string) => chalk.dim.underline(s),
-  code: (s: string) => chalk.yellow(s),
+  // ANSI yellow drops below 2:1 contrast on light palettes, and cyan is taken by links.
+  code: (s: string) => chalk.magenta(s),
   version: (s: string) => chalk.dim(s),
 
   latency: (ms: number): string => {

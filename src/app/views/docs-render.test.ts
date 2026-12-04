@@ -4,12 +4,13 @@ import { renderDocs, type DocsViewState } from './docs-render.js';
 import { ListField } from '../fields/list-field.js';
 import { TextField } from '../fields/text-field.js';
 import { offlineNotice } from '../chrome.js';
-import { setLanguage } from '../../i18n/index.js';
+import { setLanguage, t } from '../../i18n/index.js';
 import { resetIconCache } from '../../core/icons.js';
 import { stripAnsi, visualWidth } from '../../core/text.js';
 import { renderMarkdown } from '../../features/docs-markdown.js';
 
-const markdown = (source: string) => (width: number) => renderMarkdown(marked.lexer(source), width);
+const markdown = (source: string) => (width: number, wide?: number) =>
+  renderMarkdown(marked.lexer(source), width, wide);
 
 beforeAll(() => {
   setLanguage('en');
@@ -247,5 +248,26 @@ describe('renderDocs', () => {
     expect(narrow.length).toBeGreaterThan(wide.length);
     expect(narrow.every((line) => visualWidth(line) <= 20)).toBe(true);
     expect(wide.every((line) => visualWidth(line) <= 60)).toBe(true);
+  });
+
+  it('closes a document with a quiet end mark when it fits', () => {
+    const wide = renderDocs({ mode: 'reader', readerRender: markdown('正文。') }, 80).map(
+      stripAnsi,
+    );
+    expect(wide.at(-1)?.trim()).toContain(t().docs.readerEnd);
+    expect(wide.at(-2)).toBe('');
+  });
+
+  it('centers the reading column and lets tables use the wider frame', () => {
+    const table = '| a | b |\n| - | - |\n| ' + 'x'.repeat(70) + ' | y |';
+    const lines = renderDocs(
+      { mode: 'reader', readerRender: markdown(`段落。\n\n${table}`) },
+      120,
+    ).map(stripAnsi);
+    const prose = lines.find((line) => line.includes('段落')) ?? '';
+    const border = lines.find((line) => line.includes('┌') || line.includes('+-')) ?? '';
+    expect(prose.indexOf('段')).toBeGreaterThan(3);
+    expect(visualWidth(border.trim())).toBeGreaterThan(68);
+    expect(lines.every((line) => visualWidth(line) <= 120)).toBe(true);
   });
 });

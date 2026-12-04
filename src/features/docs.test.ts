@@ -556,3 +556,15 @@ describe('searchDocuments', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('code-group titles', () => {
+  it('keeps each tab title so identical blocks say which platform they are for', () => {
+    const out = cleanMarkdownContent(
+      '::: code-group\n\n```bash [macOS]\ndig github.com\n```\n\n```bash [Linux]\ndig github.com\n```\n\n:::\n',
+      'advanced',
+    );
+    expect(out).toContain('```bash [macOS]');
+    expect(out).toContain('```bash [Linux]');
+    expect(out).not.toContain(':::');
+  });
+});

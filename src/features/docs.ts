@@ -188,10 +188,11 @@ function loadDocMetadata(path: string, signal?: AbortSignal): Promise<DocMetadat
   });
 }
 
-function memoizedRender(tokens: readonly Token[]): (width: number) => string[] {
-  let last: { width: number; lines: string[] } | null = null;
-  return (width) => {
-    if (last?.width !== width) last = { width, lines: renderMarkdown(tokens, width) };
+function memoizedRender(tokens: readonly Token[]): (width: number, wide?: number) => string[] {
+  let last: { key: string; lines: string[] } | null = null;
+  return (width, wide = width) => {
+    const key = `${width}|${wide}`;
+    if (last?.key !== key) last = { key, lines: renderMarkdown(tokens, width, wide) };
     return last.lines;
   };
 }
@@ -234,11 +235,12 @@ function processFencedCodeBlocks(content: string): string {
   let inBlock = false;
   let fence = '';
   let blockLang = '';
+  let blockTitle = '';
   let blockBody: string[] = [];
 
   for (const line of lines) {
     if (!inBlock) {
-      const m = /^(`{3,})(\w+)?[^`\n]*$/.exec(line);
+      const m = /^(`{3,})(\w+)?[^`\n[]*(?:\[([^\]`\n]+)\])?[^`\n]*$/.exec(line);
       if (m) {
         const matchedFence = m[1];
         if (!matchedFence) {
@@ -248,6 +250,7 @@ function processFencedCodeBlocks(content: string): string {
         inBlock = true;
         fence = matchedFence;
         blockLang = (m[2] ?? '').toLowerCase();
+        blockTitle = (m[3] ?? '').trim();
         blockBody = [];
       } else {
         result.push(line);
@@ -267,7 +270,7 @@ function processFencedCodeBlocks(content: string): string {
           const icon = pickIcon('📊', '[diagram]');
           result.push(`> ${icon} **${firstToken}** — _${trans.docs.mermaidHint}_`);
         } else {
-          result.push(fence + blockLang);
+          result.push(fence + blockLang + (blockTitle ? ` [${blockTitle}]` : ''));
           result.push(...blockBody);
           result.push(fence);
         }

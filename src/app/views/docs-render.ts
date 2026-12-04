@@ -1,4 +1,4 @@
-import { type, space, bodyEdge } from '../../core/theme.js';
+import { type, space, bodyEdge, glyph } from '../../core/theme.js';
 import { fmt, t } from '../../i18n/index.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import { offlineNotice } from '../chrome.js';
@@ -39,7 +39,7 @@ export interface DocsViewState {
   searchResultsEmpty?: boolean;
   searchProgress?: { done: number; total: number };
   readerTitle?: string;
-  readerRender?: (width: number) => string[];
+  readerRender?: (width: number, wide: number) => string[];
   readerLinks?: DocLink[];
   readerLinksField?: ListField;
 }
@@ -48,9 +48,18 @@ function hintLines(label: string, cols: number): string[] {
   return wrapAnsiWithIndent(type.hint(label), cols, space.indent);
 }
 
-function renderReader(render: (width: number) => string[], cols: number): string[] {
-  const contentWidth = Math.max(1, Math.min(80, bodyEdge(cols) - visualWidth(space.indent)));
-  return render(contentWidth).map((line) => (line ? `${space.indent}${line}` : ''));
+const READING_MEASURE = 68;
+
+function renderReader(render: (width: number, wide: number) => string[], cols: number): string[] {
+  const room = Math.max(1, bodyEdge(cols) - visualWidth(space.indent));
+  const measure = Math.min(READING_MEASURE, room);
+  const offset = Math.floor((room - measure) / 2);
+  const margin = space.indent + ' '.repeat(offset);
+  const body = render(measure, room - offset).map((line) => (line ? `${margin}${line}` : ''));
+  const mark = `${glyph.rule().repeat(2)} ${t().docs.readerEnd} ${glyph.rule().repeat(2)}`;
+  const pad = ' '.repeat(Math.max(0, Math.floor((measure - visualWidth(mark)) / 2)));
+  const fits = body.length > 0 && visualWidth(mark) <= measure;
+  return fits ? [...body, '', `${margin}${pad}${type.muted(mark)}`] : body;
 }
 
 function listFieldForState(state: DocsViewState): ListField | undefined {
