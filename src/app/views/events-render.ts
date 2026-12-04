@@ -1,3 +1,4 @@
+import { confirmation } from '../../core/motion.js';
 import type { EventStar } from '../../art/star-map.js';
 import type { CalendarEvent, HeatmapBucket } from '@nbtca/nbtcal';
 import { glyph, type, space } from '../../core/theme.js';
@@ -30,6 +31,7 @@ export interface EventsViewState {
   errorMessage?: string;
   errorField?: ListField;
   statusMessage?: string;
+  statusAt?: number;
   stale?: boolean;
   nextEvent?: Event;
   heatmapBuckets?: HeatmapBucket[];
@@ -232,7 +234,16 @@ export function renderEvents(
           : wrappedIndentedLines(trans.calendar.noDescription, cols, type.hint)),
         '',
         ...(state.statusMessage
-          ? [...wrappedIndentedLines(state.statusMessage, cols, type.hint), '']
+          ? [
+              ...wrapAnsiWithIndent(
+                state.statusAt === undefined
+                  ? type.hint(state.statusMessage)
+                  : confirmation(state.statusMessage, state.statusAt),
+                cols ?? Number.POSITIVE_INFINITY,
+                space.indent,
+              ),
+              '',
+            ]
           : []),
       ];
       const fieldRows = state.detailField?.render(Number.POSITIVE_INFINITY, cols ?? 80).length ?? 0;

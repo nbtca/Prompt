@@ -1,5 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
-import { animateFor, easeOut, needsFrame, typeReveal, materializeBraille } from './motion.js';
+import chalk from 'chalk';
+import {
+  animateFor,
+  confirmation,
+  easeOut,
+  needsFrame,
+  typeReveal,
+  materializeBraille,
+} from './motion.js';
 import { stripAnsi } from './text.js';
 
 describe('typeReveal', () => {
@@ -170,6 +178,41 @@ describe('needsFrame', () => {
       expect(needsFrame(1102)).toBe(false);
     } finally {
       spy.mockRestore();
+    }
+  });
+});
+
+describe('confirmation', () => {
+  it('holds the success color, fades toward gray, then settles gray', () => {
+    const level = chalk.level;
+    chalk.level = 3;
+    try {
+      const at = 1000;
+      const hold = confirmation('Saved', at, at + 100, 'full');
+      const fading = confirmation('Saved', at, at + 1320, 'full');
+      const settled = confirmation('Saved', at, at + 5000, 'full');
+      expect(hold).toContain('\u001b[38;2;34;197;94m');
+      expect(fading).not.toBe(hold);
+      expect(fading).not.toBe(settled);
+      expect(settled).toContain('\u001b[38;2;124;133;148m');
+      expect(stripAnsi(fading)).toBe('Saved');
+    } finally {
+      chalk.level = level;
+    }
+  });
+
+  it('fades at the basic level too, and stays in the success color without motion', () => {
+    const level = chalk.level;
+    chalk.level = 3;
+    try {
+      expect(confirmation('Saved', 1000, 1320, 'basic')).not.toBe(
+        confirmation('Saved', 1000, 5000, 'basic'),
+      );
+      expect(confirmation('Saved', 1000, 9000, 'none')).toBe(
+        confirmation('Saved', 1000, 1000, 'none'),
+      );
+    } finally {
+      chalk.level = level;
     }
   });
 });
