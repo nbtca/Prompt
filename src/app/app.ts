@@ -24,7 +24,7 @@ import { GlobalSearch, type SearchSources } from './search.js';
 import { REVEAL_FRAME_MS, revealDuration, revealFrame } from './reveal.js';
 import { getCapabilities } from '../core/capabilities.js';
 import { stripAnsi } from '../core/text.js';
-import { isAnimating } from '../core/motion.js';
+import { animateFor, isAnimating } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
 import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
@@ -32,6 +32,7 @@ import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
+const TAB_GLOW_MS = 360;
 const PAGE_KEYS: ReadonlySet<string> = new Set(['\r', '\n', '\x1b']);
 
 export async function runApp(): Promise<void> {
@@ -49,6 +50,7 @@ export async function runApp(): Promise<void> {
   let busyTimer: ReturnType<typeof setTimeout> | undefined;
   let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let revealAt: number | undefined;
+  let tabGlowAt: number | undefined;
   let heading = '';
   let followPage = false;
   let wasLoading = false;
@@ -136,7 +138,16 @@ export async function runApp(): Promise<void> {
     const active = nativeViews[view];
     const tabs = getAppTabs();
     const chrome = resolveChromeLayout(rows);
-    const header = renderHeader(tabs, view, cols, chrome.headerLines, active?.contextPath?.());
+    const glowing = tabGlowAt !== undefined && Date.now() - tabGlowAt < TAB_GLOW_MS;
+    if (!glowing) tabGlowAt = undefined;
+    const header = renderHeader(
+      tabs,
+      view,
+      cols,
+      chrome.headerLines,
+      active?.contextPath?.(),
+      glowing,
+    );
     const activeTab = tabs.find((tab) => tab.id === view);
     const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
     const body = welcome
@@ -452,7 +463,13 @@ export async function runApp(): Promise<void> {
 
   function switchTo(id: ViewId): void {
     scroll = 0;
-    if (id !== view) startReveal();
+    if (id !== view) {
+      startReveal();
+      if (!getCapabilities().reducedMotion) {
+        tabGlowAt = Date.now();
+        animateFor(TAB_GLOW_MS);
+      }
+    }
     view = id;
     loadView(id);
     render();
