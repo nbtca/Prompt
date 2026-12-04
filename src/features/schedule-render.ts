@@ -359,12 +359,29 @@ function spreadWidths(ideal: readonly number[], available: number): number[] {
   return widths;
 }
 
+function shrinkWidths(
+  ideal: readonly number[],
+  floors: readonly number[],
+  available: number,
+): number[] {
+  const base = ideal.map((w, i) => Math.min(w, Math.max(3, floors[i] ?? 3)));
+  const spare = available - base.reduce((a, b) => a + b, 0);
+  if (spare < 0) {
+    const total = ideal.reduce((a, b) => a + b, 0);
+    return ideal.map((w) => Math.max(3, Math.floor(w * (available / total))));
+  }
+  const wants = ideal.map((w, i) => w - (base[i] ?? 0));
+  const wanted = wants.reduce((a, b) => a + b, 0);
+  return base.map((b, i) => b + Math.floor(((wants[i] ?? 0) * spare) / wanted));
+}
+
 const GRID_SEP_W = 3;
 const GRID_CURSOR_TAIL_W = 1;
 
 interface GridMetrics {
   rowHeadW: number;
   idealColWidths: number[];
+  headerWidths: number[];
   totalIdealColW: number;
 }
 
@@ -381,6 +398,11 @@ function weekGridMetrics(
   const rowHeadW =
     timetable.periods.reduce((w, p) => Math.max(w, visualWidth(rangeLabel(p.start, p.end))), 0) +
     GRID_SEP_W;
+  const headerWidths = WEEKDAY_KEYS.map(
+    (_, i) =>
+      visualWidth(`${weekdayShortLabel(i + 1)}${shortDate(dates[i])}`) +
+      (i + 1 === todayWd ? visualWidth(pickIcon('•', '*')) : 0),
+  );
   const idealColWidths = WEEKDAY_KEYS.map((_, i) => {
     const wd = i + 1;
     const dayMeetings = week.filter((m) => m.weekday === wd);
@@ -389,12 +411,14 @@ function weekGridMetrics(
       (max, m) => Math.max(max, m.location ? visualWidth(m.location) : 0),
       0,
     );
-    const headerW =
-      visualWidth(`${weekdayShortLabel(wd)}${shortDate(dates[i])}`) +
-      (wd === todayWd ? visualWidth(pickIcon('•', '*')) : 0);
-    return Math.max(nameW, locW, headerW, MIN_COL_WIDTH);
+    return Math.max(nameW, locW, headerWidths[i] ?? 0, MIN_COL_WIDTH);
   });
-  return { rowHeadW, idealColWidths, totalIdealColW: idealColWidths.reduce((a, b) => a + b, 0) };
+  return {
+    rowHeadW,
+    idealColWidths,
+    headerWidths,
+    totalIdealColW: idealColWidths.reduce((a, b) => a + b, 0),
+  };
 }
 
 export function weekGridFullWidth(
@@ -428,7 +452,7 @@ export function renderWeekGrid(
   const sepGlyph = pickIcon('│', '|');
   const gap = ` ${sepGlyph} `;
   const sep = type.muted(gap);
-  const { rowHeadW, idealColWidths, totalIdealColW } = weekGridMetrics(
+  const { rowHeadW, idealColWidths, headerWidths, totalIdealColW } = weekGridMetrics(
     timetable,
     weekNumber,
     now,
@@ -441,7 +465,7 @@ export function renderWeekGrid(
   const colWidths =
     totalIdealColW <= availableForCols
       ? spreadWidths(idealColWidths, availableForCols)
-      : idealColWidths.map((w) => Math.max(3, Math.floor(w * (availableForCols / totalIdealColW))));
+      : shrinkWidths(idealColWidths, headerWidths, availableForCols);
   const totalW = rowHeadW + colWidths.reduce((a, b) => a + b, 0) + 6 * GRID_SEP_W;
 
   const startingAt = (wd: number, period: number) =>
