@@ -188,10 +188,11 @@ function loadDocMetadata(path: string, signal?: AbortSignal): Promise<DocMetadat
   });
 }
 
-function memoizedRender(tokens: readonly Token[]): (width: number) => string[] {
-  let last: { width: number; lines: string[] } | null = null;
-  return (width) => {
-    if (last?.width !== width) last = { width, lines: renderMarkdown(tokens, width) };
+function memoizedRender(tokens: readonly Token[]): (width: number, wide?: number) => string[] {
+  let last: { key: string; lines: string[] } | null = null;
+  return (width, wide = width) => {
+    const key = `${width}|${wide}`;
+    if (last?.key !== key) last = { key, lines: renderMarkdown(tokens, width, wide) };
     return last.lines;
   };
 }

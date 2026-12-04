@@ -258,7 +258,7 @@ function renderTable(token: Tokens.Table, width: number): string[] {
   ];
 }
 
-function renderBlock(token: MarkedToken, width: number, depth: number): string[] {
+function renderBlock(token: MarkedToken, width: number, depth: number, wide: number): string[] {
   switch (token.type) {
     case 'heading':
       return renderHeading(token, width);
@@ -267,13 +267,13 @@ function renderBlock(token: MarkedToken, width: number, depth: number): string[]
     case 'text':
       return wrap(renderInlineToken(token), width);
     case 'code':
-      return renderCode(token, width);
+      return renderCode(token, wide);
     case 'blockquote':
       return renderBlockquote(token, width, depth);
     case 'list':
       return renderList(token, width, depth);
     case 'table':
-      return renderTable(token, width);
+      return renderTable(token, wide);
     case 'hr':
       return [type.muted(glyph.rule().repeat(width))];
     case 'html': {
@@ -301,17 +301,21 @@ function renderBlocks(
   width: number,
   depth: number,
   tight: boolean,
+  wide = width,
 ): string[] {
   const lines: string[] = [];
   for (const token of tokens) {
-    const block = renderBlock(token as MarkedToken, width, depth);
+    const block = renderBlock(token as MarkedToken, width, depth, wide);
     if (block.length === 0) continue;
     if (lines.length > 0 && !tight) lines.push('');
+    const major = token.type === 'heading' && (token as Tokens.Heading).depth <= 2;
+    if (major && depth === 0 && lines.length > 0) lines.push('');
     lines.push(...block);
   }
   return lines;
 }
 
-export function renderMarkdown(tokens: readonly Token[], width: number): string[] {
-  return renderBlocks(tokens, Math.max(1, Math.floor(width)), 0, false);
+export function renderMarkdown(tokens: readonly Token[], width: number, wide = width): string[] {
+  const measure = Math.max(1, Math.floor(width));
+  return renderBlocks(tokens, measure, 0, false, Math.max(measure, Math.floor(wide)));
 }

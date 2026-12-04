@@ -9,7 +9,8 @@ import { resetIconCache } from '../../core/icons.js';
 import { stripAnsi, visualWidth } from '../../core/text.js';
 import { renderMarkdown } from '../../features/docs-markdown.js';
 
-const markdown = (source: string) => (width: number) => renderMarkdown(marked.lexer(source), width);
+const markdown = (source: string) => (width: number, wide?: number) =>
+  renderMarkdown(marked.lexer(source), width, wide);
 
 beforeAll(() => {
   setLanguage('en');
@@ -247,5 +248,18 @@ describe('renderDocs', () => {
     expect(narrow.length).toBeGreaterThan(wide.length);
     expect(narrow.every((line) => visualWidth(line) <= 20)).toBe(true);
     expect(wide.every((line) => visualWidth(line) <= 60)).toBe(true);
+  });
+
+  it('centers the reading column and lets tables use the wider frame', () => {
+    const table = '| a | b |\n| - | - |\n| ' + 'x'.repeat(70) + ' | y |';
+    const lines = renderDocs(
+      { mode: 'reader', readerRender: markdown(`段落。\n\n${table}`) },
+      120,
+    ).map(stripAnsi);
+    const prose = lines.find((line) => line.includes('段落')) ?? '';
+    const border = lines.find((line) => line.includes('┌') || line.includes('+-')) ?? '';
+    expect(prose.indexOf('段')).toBeGreaterThan(3);
+    expect(visualWidth(border.trim())).toBeGreaterThan(68);
+    expect(lines.every((line) => visualWidth(line) <= 120)).toBe(true);
   });
 });

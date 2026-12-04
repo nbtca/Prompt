@@ -39,7 +39,7 @@ export interface DocsViewState {
   searchResultsEmpty?: boolean;
   searchProgress?: { done: number; total: number };
   readerTitle?: string;
-  readerRender?: (width: number) => string[];
+  readerRender?: (width: number, wide: number) => string[];
   readerLinks?: DocLink[];
   readerLinksField?: ListField;
 }
@@ -48,9 +48,14 @@ function hintLines(label: string, cols: number): string[] {
   return wrapAnsiWithIndent(type.hint(label), cols, space.indent);
 }
 
-function renderReader(render: (width: number) => string[], cols: number): string[] {
-  const contentWidth = Math.max(1, Math.min(80, bodyEdge(cols) - visualWidth(space.indent)));
-  return render(contentWidth).map((line) => (line ? `${space.indent}${line}` : ''));
+const READING_MEASURE = 68;
+
+function renderReader(render: (width: number, wide: number) => string[], cols: number): string[] {
+  const room = Math.max(1, bodyEdge(cols) - visualWidth(space.indent));
+  const measure = Math.min(READING_MEASURE, room);
+  const offset = Math.floor((room - measure) / 2);
+  const margin = space.indent + ' '.repeat(offset);
+  return render(measure, room - offset).map((line) => (line ? `${margin}${line}` : ''));
 }
 
 function listFieldForState(state: DocsViewState): ListField | undefined {
