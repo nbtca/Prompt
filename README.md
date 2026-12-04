@@ -1,164 +1,167 @@
-# NBTCA Prompt
+<h1 align="center">NBTCA Prompt</h1>
 
-Club events, the school calendar, your campus timetable, exams, grades, and the
-NBTCA knowledge base in one terminal app. Cached public content and timetables
-stay readable offline. Exam and grade queries require a connection.
+<p align="center">
+  Your timetable, exams, grades, club events, and the NBTCA knowledge base, in one terminal app.
+  <br>
+  Built by the <a href="https://nbtca.space">NBTCA</a> computer association for students of 浙大宁波理工学院.
+</p>
 
-[![npm version](https://img.shields.io/npm/v/@nbtca/prompt)](https://www.npmjs.com/package/@nbtca/prompt)
-[![License](https://img.shields.io/npm/l/@nbtca/prompt)](LICENSE)
+<p align="center">
+  <a href="https://www.npmjs.com/package/@nbtca/prompt"><img alt="npm" src="https://img.shields.io/npm/v/@nbtca/prompt"></a>
+  <a href="https://github.com/nbtca/Prompt/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nbtca/Prompt/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Node.js 20.12+" src="https://img.shields.io/node/v/@nbtca/prompt">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@nbtca/prompt"></a>
+</p>
 
-![The Events tab: the next event with a countdown, upcoming events, and browse options](.github/screenshot.webp)
+<p align="center"><a href="README.zh-CN.md">简体中文</a></p>
+
+![Home: today's classes, the week at a glance, and the next club events beside a seascape that follows the campus sun](.github/screenshots/home.webp)
 
 ## Install
 
-Requires Node.js 20.12 or newer.
+Prompt needs [Node.js](https://nodejs.org) 20.12 or newer.
 
 ```bash
 npm install --global @nbtca/prompt
 nbtca
 ```
 
-Or try it without installing: `npx @nbtca/prompt`.
+To try it without installing, run `npx @nbtca/prompt`.
 
-## Interactive mode
+The first launch asks for your language and whether your terminal shows Unicode
+symbols. To see your own timetable, open the Schedule tab and log in with your
+campus account.
 
-`nbtca` opens a full-screen client. Press `1`–`5` or `Tab` to switch tabs, `/`
-to search events, docs, and your courses from any tab (pinyin initials work,
-so `gdsx` finds 高等数学), `Ctrl+O` to go back to
-where you searched from, and `?` to list every key on the current page. The first launch asks for your language and whether
-your terminal shows Unicode symbols.
+## What you can do
 
-- **Home**: the date and teaching week, today's classes, and the next club
-  events. Before you log in, `Enter` opens the campus login. All of it sits over a seascape that
-  follows the campus sun and moon. Solar terms bring rain or snow, and New
-  Year, the Spring Festival, the Lantern Festival, and the Mid-Autumn Festival
-  light up the night. An owl keeps watch between 01:00 and 05:00, and March
-  marks the club's founding in 2002.
-- **Schedule**: the current term, week, and next break. Log in to the campus
-  system to see your timetable and export it to any calendar app as `.ics`.
-  Press `a` for personal exam arrangements or `c` for grades. Both are also
-  available from the public Schedule menu before login. Use `←` / `→` to switch
-  between exams and grades, `↑` / `↓` or `PgUp` / `PgDn` to select courses, and
-  `Enter` to read full details. Press `/` to search by course name or code, `f`
-  to filter upcoming exams or unpublished and void grades, and `s` to change
-  terms. Wide terminals show details beside the list.
-  Press `w` for the full week; `←` on Monday and `→` on Sunday turn to the
-  previous or next week, and `t` returns to this one. `Enter` on a class shows
-  its periods, progress through the term, and next session.
-  Press `r` for a term recap: how many classes you had, early starts, your
-  fullest day, the course and room you saw most, and club events held in the
-  same weeks. Near the end of term, Home tells you the recap is ready.
-- **Events**: a countdown to the next event, plus week and month views, search,
-  history, and a one-year activity heatmap. Subscribe in your calendar hands
-  `webcal://ical.nbtca.space` to your calendar app, which then keeps the club
-  calendar up to date by itself. Tall terminals also draw the past
-  year as a star map: one star per event, colored by kind, with nearby events
-  of a kind joined into constellations.
-- **Docs**: read and search the knowledge base. It works even when GitHub is
-  unreachable. The last documents you read sit at the top of the menu.
-- **Settings**: language, icons, colors, and decoration (pictures on every
-  page, on Home only, or off).
+**Know where to be.** Home shows the date, the teaching week, today's classes,
+and the next club events. `nbtca today` prints the same list in the shell, and
+`nbtca prompt` puts the current class in your shell prompt.
 
-Pages reveal from the top when they open, the list cursor slides onto the row
-you move to, and a saved export shows in green for a moment before it fades to
-gray. Page and cursor motion lasts under half a second, and any key finishes it
-at once. Set
-`NBTCA_MOTION=basic` to keep only the color fades, or `NBTCA_MOTION=none`
-(or `NBTCA_NO_MOTION=1`) to turn motion off. It is also off in CI and without
-color.
+![The full week grid, with today highlighted](.github/screenshots/week.webp)
 
-The first load needs a network connection. Cached events and school calendars
-remain available without an age limit; a failed refresh shows a cached-data notice.
-Docs are available offline after reading them or loading them through search,
-subject to the local cache's 4 MiB size limit.
+**Read your timetable, exams, and grades.** The Schedule tab shows the week as
+a list or a full grid. Press `a` for exam arrangements and `c` for grades. A
+grade published since your last look stays hidden as `▒▒▒ new` until you open
+it. Press `e` to export the timetable as `.ics` for any calendar app, and `r` for
+a term recap near the end of term.
+
+**Follow the club.** Events counts down to the next event and has week, month,
+search, and history views, plus a one-year activity heatmap. Choose 订阅到日历
+to subscribe to `webcal://ical.nbtca.space`, and your calendar app keeps the
+club calendar current by itself.
+
+![Events: the countdown, a one-year heatmap, and the upcoming list](.github/screenshots/events.webp)
+
+**Read the knowledge base.** Docs opens the club's guides in a reader set for
+long Chinese and English text, with platform labels on every code block. It
+works offline once a page has been read, and it still works when GitHub is
+unreachable.
+
+![The doc reader, with a centered reading column and labelled code blocks](.github/screenshots/reader.webp)
+
+**Find anything.** Press `/` on any tab to search events, docs, and your
+courses at once. Pinyin initials work, so `gdsx` finds 高等数学. `Ctrl+O` returns
+to where you searched from.
+
+**Get reminded.** `nbtca remind` stays running and reminds you 10 minutes
+before each class and club event, with a desktop notification where the
+terminal supports one.
+
+## Keys
+
+| Key              | Action                          |
+| ---------------- | ------------------------------- |
+| `1`–`5`, `Tab`   | Switch tabs                     |
+| `↑` `↓`, `j` `k` | Move or scroll                  |
+| `Enter`          | Open                            |
+| `Esc`            | Back                            |
+| `/`              | Search everything               |
+| `Ctrl+O`         | Back to where you searched from |
+| `?`              | Every key on the current page   |
+| `q`              | Quit                            |
 
 ## Commands
 
+Every command reads cached data when it can, so most of them work offline.
+
 ```text
+nbtca                                      open the full-screen client
+nbtca today [--json]                       classes and events left today
+nbtca remind [--before=<minutes>]          remind before each class and event
 nbtca events [--today|--week|--month] [--search=<q>] [--json]
-nbtca events --subscribe [--open]
-nbtca today [--json]
-nbtca remind [--before=<minutes>]
+nbtca events --subscribe [--open]          the club calendar subscription URL
 nbtca schedule login|terms|export|logout
-nbtca exams [--term=2025-2] [--json] [--one-shot]
-nbtca exams --output=exams.ics [--term=2025-2]
-nbtca grades [--term=2025-2] [--json] [--one-shot]
-nbtca status [--watch]
+nbtca exams [--term=2025-2] [--json] [--output=exams.ics]
+nbtca grades [--term=2025-2] [--json]
 nbtca prompt [--json] [--shell=fish|zsh|bash|tmux]
-nbtca docs
-nbtca website|github|roadmap|repair [--open]
+nbtca status [--watch]                     check the club's online services
+nbtca docs | website | github | roadmap | repair [--open]
 nbtca lang zh|en
 nbtca update
 ```
 
-`nbtca --help` lists every command and flag. Add `--plain` for output without
-color.
+Run `nbtca --help` for every flag. Add `--plain` to any command for output
+without color.
 
-Service checks wait up to 15 seconds by default. Use `--timeout=<ms>` to change
-the limit. A timeout is shown separately from an offline result and appears as
-`timedOut: true` in JSON. Failed public checks still return a nonzero exit code.
-
-Exam and grade queries default to the current term. Use `--term` to select
-another term, or press `s` in the interactive results. Press `r` to refresh
-or `x` to log out.
-Exam times remain unavailable until the school publishes them. Grades retain
-the school's original numeric or textual result; Prompt does not calculate an
-overall GPA. Records stay in memory and are not cached. `--json` writes them to
-standard output, so keep redirected output private.
-
-In the interactive client, a grade published since your last look stays hidden
-as `▒▒▒ new` until you open it with `Enter`. To know which grades are new,
-Prompt keeps a salted fingerprint of each course whose result it has seen,
-never the result itself. Logging out removes the fingerprints.
-
-Use `nbtca exams --output=exams.ics` to export a private calendar for a calendar
-app. Export requires a published time for every exam; it fails before writing if
-any time is unavailable. Authentication stays in Prompt. The `nbtcal/academic`
-module owns academic queries, parsing, calendar conversion and ICS serialization.
-
-Prompt never stores your password. A saved campus session gets user-only file
-permissions. See [SECURITY.md](SECURITY.md).
-
-## Reminders
-
-`nbtca remind` stays running and reminds you before each class and club event
-today, 10 minutes ahead by default. Change the lead with `--before=5`. Each
-reminder prints a line, rings the bell, and asks the terminal for a desktop
-notification. iTerm2, WezTerm, Ghostty, Kitty, Windows Terminal, GNOME
-Terminal, and foot show one. Inside tmux, run `tmux set -g allow-passthrough
-on` first. Like `nbtca today`, it reads the saved timetable and events feed,
-and it refreshes the feed every 30 minutes.
-
-## Shell prompt
+### Shell prompt
 
 `nbtca prompt` prints the class in progress or the next class today, such as
-`● Calculus · 3-201 · 17 min left`, and prints nothing otherwise. It reads only
-the saved timetable, never the network, so it is fast enough to run on every
-prompt. Print the setup line for your shell and add it to your shell config:
+`● Calculus · 3-201 · 17 min left`, and nothing otherwise. It reads only the
+saved timetable, so it is fast enough to run on every prompt. Add the setup line
+for your shell:
 
 ```bash
 nbtca prompt --shell=fish >> ~/.config/fish/config.fish
 nbtca prompt --shell=zsh >> ~/.zshrc
 ```
 
-`--shell=bash` and `--shell=tmux` work the same way. `--json` prints the same
-class as an object, or `null`, for other prompt tools. While the interactive
-client is open, the terminal title shows the same line.
+`--shell=bash` and `--shell=tmux` work the same way. `--json` prints the class
+as an object, or `null`, for other prompt tools.
 
-## Development
+### Reminders
 
-```bash
-npm ci
-npm run check
-```
+`nbtca remind` reminds you 10 minutes before each timed class and event today.
+Change the lead with `--before=5`. Each reminder prints a line, rings the bell,
+and asks the terminal for a desktop notification. iTerm2, WezTerm, Ghostty,
+Kitty, Windows Terminal, GNOME Terminal, and foot show one. Inside tmux, run
+`tmux set -g allow-passthrough on` first.
 
-For unpublished changes shared with `nbtcal`, build and pack that repository,
-then extract the candidate package into `node_modules/@nbtca/nbtcal` after
-`npm ci`. Set `NBTCA_NBTCAL_TARBALL` to the tarball's absolute path when running
-`npm run check` so the isolated package check uses the same candidate. `npm ci`
-restores the published dependency. Publish `nbtcal` before updating Prompt's
-registry dependency to the new API version.
+### Exams and grades
+
+Queries default to the current term. Use `--term` to pick another, or press `s`
+in the client. Exam times stay unavailable until the school publishes them.
+Grades keep the school's own numeric or text result, and Prompt does not
+calculate a GPA. `--output=exams.ics` writes a private calendar and fails before
+writing if any exam has no published time.
+
+## Settings
+
+Change language, icons, colors, picture detail, and decoration in the Settings
+tab. These environment variables override them:
+
+| Variable                               | Effect                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `NBTCA_MOTION=full\|basic\|none`       | How much motion to show. `basic` keeps color fades and drops movement. |
+| `NBTCA_NO_MOTION=1`                    | Turn motion off.                                                       |
+| `NBTCA_ICON_MODE=unicode\|ascii\|auto` | Unicode symbols or plain ASCII.                                        |
+| `NBTCA_COLOR_MODE=on\|off\|auto`       | Force color on or off. `NO_COLOR` is also honored.                     |
+
+Settings live in `$XDG_CONFIG_HOME/nbtca`, and caches in `$XDG_STATE_HOME/nbtca`.
+
+## Privacy
+
+Prompt never stores your password. It sends credentials only to the campus
+WebVPN and CAS login, and a saved campus session is readable only by you. Exam
+and grade records stay in memory and are never cached. To mark new grades,
+Prompt keeps a salted fingerprint of each course whose result it has seen, never
+the result itself, and logging out removes it. See [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to
+set up the project and run the checks.
 
 ## License
 
-MIT
+[MIT](LICENSE) © NBTCA
