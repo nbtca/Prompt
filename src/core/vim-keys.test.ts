@@ -40,6 +40,13 @@ describe('vim-keys global reservations', () => {
     expect(captureTranslatedKeys('q')).toEqual(['q']);
   });
 
+  it('leaves pasted letters alone and translates again after the paste', () => {
+    setVimKeysActive(true);
+    expect(captureTranslatedKeys('\x1b[200~jk\x1b[201~j').join('')).toBe(
+      '\x1b[200~jk\x1b[201~\x1b[B',
+    );
+  });
+
   it('translates coalesced Vim keys into separate data events', () => {
     setVimKeysActive(true);
     expect(captureTranslatedKeys('jk')).toEqual(['\x1b[B', '\x1b[A']);

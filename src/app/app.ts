@@ -4,6 +4,7 @@ import { frameWidth } from '../core/theme.js';
 import {
   isPrintableKey,
   KeyStreamDecoder,
+  pastedText,
   routeGlobalKey,
   type GlobalKeyResult,
   type ViewId,
@@ -33,6 +34,7 @@ import { useUnicodeIcons } from '../core/icons.js';
 
 const TAB_GLOW_MS = 240;
 const CTRL_O = '\x0f';
+const CTRL_Z = '\x1a';
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -255,6 +257,15 @@ export async function runApp(): Promise<void> {
       quit();
       return;
     } // Ctrl-C always quits, even mid-capture.
+    if (key === CTRL_Z && process.platform !== 'win32') {
+      suspendToShell();
+      return;
+    }
+    const pasted = pastedText(key);
+    if (pasted !== undefined) {
+      handlePaste(pasted);
+      return;
+    }
     if (welcome) {
       if (key === 'q') {
         quit();
@@ -327,6 +338,30 @@ export async function runApp(): Promise<void> {
     if ((g.scrollBy || active?.scrollsBody?.()) && scrollBody(g)) return;
     if (active) handleViewKey(active, key);
     render();
+  }
+
+  /** Pasted text goes only into a field that is taking text, and never runs as shortcuts. */
+  function handlePaste(text: string): void {
+    const line = text.split('\n', 1)[0] ?? '';
+    if (!line) return;
+    const active = nativeViews[view];
+    if (search?.typing) handleSearchKey(line);
+    else if (!welcome && !search && active?.capturesInput?.()) {
+      handleViewKey(active, line);
+      render();
+    }
+  }
+
+  function suspendToShell(): void {
+    suspended = true;
+    leave();
+    process.once('SIGCONT', () => {
+      if (!running) return;
+      enter();
+      suspended = false;
+      render();
+    });
+    process.kill(process.pid, 'SIGTSTP');
   }
 
   function searchSources(): SearchSources {
@@ -444,7 +479,7 @@ export async function runApp(): Promise<void> {
     keyDecoder.reset();
     ensureCursorRestored();
     try {
-      process.stdout.write(ansi.enterAlt + ansi.hideCursor + ansi.pushTitle);
+      process.stdout.write(ansi.enterAlt + ansi.hideCursor + ansi.pasteOn + ansi.pushTitle);
       title = undefined;
       updateTitle();
       if (process.stdin.isTTY) process.stdin.setRawMode(true);
@@ -463,7 +498,7 @@ export async function runApp(): Promise<void> {
     keyDecoder.reset();
     process.stdin.removeListener('data', onKey);
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
-    process.stdout.write(ansi.popTitle + ansi.showCursor + ansi.leaveAlt);
+    process.stdout.write(ansi.popTitle + ansi.pasteOff + ansi.showCursor + ansi.leaveAlt);
     process.stdin.pause();
   }
 

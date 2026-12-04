@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { isPrintableKey, KeyStreamDecoder, routeGlobalKey, type ViewId } from './keys.js';
+import {
+  isPrintableKey,
+  KeyStreamDecoder,
+  PASTE,
+  pastedText,
+  routeGlobalKey,
+  type ViewId,
+} from './keys.js';
 const ids: ViewId[] = ['home', 'events', 'schedule', 'docs', 'status', 'links', 'settings'];
 
 describe('routeGlobalKey', () => {
@@ -7,8 +14,8 @@ describe('routeGlobalKey', () => {
     expect(routeGlobalKey('q', ids, 'home')).toEqual({ quit: true, handled: true });
     expect(routeGlobalKey('\x03', ids, 'events')).toEqual({ quit: true, handled: true });
   });
-  it('esc quits at home, backs elsewhere', () => {
-    expect(routeGlobalKey('\x1b', ids, 'home')).toEqual({ quit: true, handled: true });
+  it('esc stays put at home and backs elsewhere, so only q quits', () => {
+    expect(routeGlobalKey('\x1b', ids, 'home')).toEqual({ handled: true });
     expect(routeGlobalKey('\x1b', ids, 'events')).toEqual({ back: true, handled: true });
   });
   it('digit selects the view by 1-based index', () => {
@@ -107,5 +114,21 @@ describe('isPrintableKey', () => {
     expect(isPrintableKey('hello 世界 👨‍👩‍👧')).toBe(true);
     expect(isPrintableKey('\r')).toBe(false);
     expect(isPrintableKey('\x1b[A')).toBe(false);
+  });
+});
+
+describe('bracketed paste', () => {
+  it('turns a pasted span into one literal key, even across chunks', () => {
+    const decoder = new KeyStreamDecoder();
+    expect(decoder.write('\x1b[200~qj 学')).toEqual([]);
+    expect(decoder.write('\r\n?\x1b[201~a')).toEqual([`${PASTE}qj 学\n?`, 'a']);
+    expect(pastedText(`${PASTE}qj`)).toBe('qj');
+    expect(pastedText('q')).toBeUndefined();
+  });
+
+  it('keeps a paste whose end marker never came when flushed', () => {
+    const decoder = new KeyStreamDecoder();
+    decoder.write('\x1b[200~abc');
+    expect(decoder.flush()).toEqual([`${PASTE}abc`]);
   });
 });

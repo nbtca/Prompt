@@ -14,6 +14,8 @@ export const ansi = {
   endSync: `${CSI}?2026l`,
   cursorToRow: (row: number): string => `${CSI}${row};1H`,
   clearAll: `${CSI}2J`,
+  pasteOn: `${CSI}?2004h`,
+  pasteOff: `${CSI}?2004l`,
   pushTitle: `${CSI}22;0t`,
   // Terminals without a title stack ignore the pop, so clear the title first.
   popTitle: `\x1b]0;\x07${CSI}23;0t`,
