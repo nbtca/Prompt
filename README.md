@@ -23,7 +23,8 @@ Or try it without installing: `npx @nbtca/prompt`.
 ## Interactive mode
 
 `nbtca` opens a full-screen client. Press `1`–`5` or `Tab` to switch tabs, `/`
-to search events, docs, and your courses from any tab, `Ctrl+O` to go back to
+to search events, docs, and your courses from any tab (pinyin initials work,
+so `gdsx` finds 高等数学), `Ctrl+O` to go back to
 where you searched from, and `?` to list every key on the current page. The first launch asks for your language and whether
 your terminal shows Unicode symbols.
 

@@ -9,6 +9,7 @@ import { fmt, t } from '../i18n/index.js';
 import type { MenuOption } from '../core/components/menu.js';
 import { ListField, computeMaxVisible, renderListFieldWithContext } from './fields/list-field.js';
 import { TextField } from './fields/text-field.js';
+import { matchesInitials } from '../core/pinyin.js';
 import type { ViewId } from './keys.js';
 import type { ViewIntent } from './view.js';
 
@@ -30,7 +31,8 @@ export interface SearchSources {
 const PER_GROUP = 8;
 
 function includes(haystack: string | undefined, needle: string): boolean {
-  return (haystack ?? '').toLowerCase().includes(needle);
+  const text = haystack ?? '';
+  return text.toLowerCase().includes(needle) || matchesInitials(text, needle);
 }
 
 /** Searches whatever each tab already holds locally; nothing here touches the network. */
