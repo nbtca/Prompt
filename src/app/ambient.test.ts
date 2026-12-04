@@ -53,7 +53,9 @@ describe('withAmbient', () => {
     expect(lines.slice(0, body.length)).toEqual(body);
     expect(lines[body.length]).toBe('');
     expect(lines.length).toBe(38);
-    expect(Math.max(...lines.slice(body.length + 1).map(visualWidth))).toBeGreaterThan(100);
+    const art = lines.filter((line) => line.trim() !== '').slice(body.length);
+    expect(art.length).toBeLessThanOrEqual(14);
+    expect(Math.max(...art.map(visualWidth))).toBeGreaterThan(100);
   });
 
   it('puts a scene beside the content when too few rows remain below it', () => {
@@ -82,10 +84,13 @@ describe('withAmbient', () => {
     expect(second).toEqual(first);
   });
 
-  it('grows the picture with the space', () => {
+  it('grows the picture with the space, up to a strip along the bottom', () => {
+    const drawn = (lines: string[]) => lines.filter((line) => line.trim() !== '').length;
     const small = withAmbient(body, { kind: 'sky' }, 100, 16, noon);
     const large = withAmbient(body, { kind: 'sky' }, 120, 38, noon);
-    expect(large.length).toBeGreaterThan(small.length);
+    const huge = withAmbient(body, { kind: 'sky' }, 120, 80, noon);
+    expect(drawn(large)).toBeGreaterThan(drawn(small));
+    expect(drawn(huge)).toBe(drawn(large));
   });
 
   it('keeps the page untouched without a spec or without a measured window', () => {
