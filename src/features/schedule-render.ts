@@ -9,15 +9,7 @@ import type {
 import { campusDateTime, campusIsoDate, createTimetableSchedule } from '@nbtca/nbtcal/timetable';
 import { countdownParts, isCountdownUrgent, type Countdown } from './calendar-query.js';
 import type { CourseProgress } from './course-progress.js';
-import {
-  c,
-  type,
-  space,
-  glyph,
-  MAX_FRAME_COLS,
-  MAX_WIDE_FRAME_COLS,
-  bodyWidth,
-} from '../core/theme.js';
+import { c, type, space, glyph, MAX_FRAME_COLS, bodyWidth } from '../core/theme.js';
 import { pickIcon } from '../core/icons.js';
 import { padEndV, truncate, visualWidth, wrapAnsiToVisualWidth } from '../core/text.js';
 import { addLocalDays, parseLocalMonday } from '../core/calendar-day.js';
@@ -128,9 +120,9 @@ function weekdayName(wd: number, weekday: 'short' | 'long'): string {
   }).format(Date.UTC(2024, 0, wd));
 }
 
-export function lineBudget(cols: number, maxCols: number = MAX_FRAME_COLS): number {
+export function lineBudget(cols: number): number {
   return Number.isFinite(cols)
-    ? Math.max(1, Math.min(Math.floor(cols), maxCols) - visualWidth(space.indent))
+    ? Math.max(1, Math.min(Math.floor(cols), MAX_FRAME_COLS) - visualWidth(space.indent))
     : Number.POSITIVE_INFINITY;
 }
 
@@ -444,11 +436,7 @@ export function renderWeekGrid(
   );
   const availableForCols = Math.max(
     0,
-    lineBudget(cols, MAX_WIDE_FRAME_COLS) -
-      visualWidth(space.indent) -
-      rowHeadW -
-      6 * GRID_SEP_W -
-      GRID_CURSOR_TAIL_W,
+    lineBudget(cols) - visualWidth(space.indent) - rowHeadW - 6 * GRID_SEP_W - GRID_CURSOR_TAIL_W,
   );
   const colWidths =
     totalIdealColW <= availableForCols

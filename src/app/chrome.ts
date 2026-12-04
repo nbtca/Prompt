@@ -145,12 +145,24 @@ export function passiveFooterHint(
   cols = Number.POSITIVE_INFINITY,
   canGoBack = true,
   canScroll = false,
+  /** A page action that matters more than the generic keys, such as Home's login. */
+  action?: string,
 ): string {
   const trans = t();
   const dot = glyph.sep();
   const compactTabs = tabCount > 1 ? `1-${tabCount}/Tab ${dot} ` : '';
   const back = canGoBack ? `Esc ${trans.menu.hintBack} ${dot} ` : '';
   const backKey = canGoBack ? `Esc ${dot} ` : '';
+  if (action !== undefined) {
+    const full = passiveFooterHint(tabCount, Number.POSITIVE_INFINITY, canGoBack, canScroll);
+    return fitFooterHint(
+      cols,
+      `${action} ${dot} ${full}`,
+      `${action} ${dot} ${compactTabs}${backKey}q ${dot} ?`,
+      `${action} ${dot} q`,
+      passiveFooterHint(tabCount, cols, canGoBack, canScroll),
+    );
+  }
   if (canScroll) {
     const move = glyph.updown();
     return fitFooterHint(

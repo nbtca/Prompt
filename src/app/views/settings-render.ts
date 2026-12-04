@@ -6,7 +6,8 @@ import { type ListField, renderListFieldWithContext } from '../fields/list-field
 
 const ABOUT_PLANET_COLS = 28;
 
-export type SettingsMode = 'menu' | 'language' | 'icon' | 'color' | 'picture' | 'reset' | 'about';
+export type SettingsMode =
+  'menu' | 'language' | 'icon' | 'color' | 'picture' | 'decoration' | 'reset' | 'about';
 
 export interface SettingsViewState {
   mode: SettingsMode;
@@ -45,6 +46,7 @@ export function renderSettings(
     case 'icon':
     case 'color':
     case 'picture':
+    case 'decoration':
     case 'reset':
       return state.subField?.render(bodyRows, cols) ?? [];
     case 'about': {

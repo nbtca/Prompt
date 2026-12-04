@@ -51,6 +51,7 @@ function fakeCtx() {
     runClassic: vi.fn(async (fn: () => Promise<void>) => {
       await fn();
     }),
+    navigate: vi.fn(),
     quit: vi.fn(),
   } satisfies AppContext;
 }
@@ -206,6 +207,14 @@ describe('eventsView heatmap navigation', () => {
       isAllDay: false,
     };
   }
+
+  it('lists the grid keys in the help overlay', async () => {
+    await openHeatmap();
+    const labels = eventsView.shortcuts().map((shortcut) => shortcut.label);
+    expect(labels).toContain(t().calendar.helpHeatmapMove);
+    expect(labels).toContain(t().calendar.helpHeatmapOpen);
+    eventsView.handleBack();
+  });
 
   it('shows the grid with today selected, and Esc returns to the hub', async () => {
     const ctx = await openHeatmap();

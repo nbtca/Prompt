@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ansi } from '../core/canvas.js';
+import type * as Preferences from '../config/preferences.js';
 
 const homeLoad = vi.hoisted(() => vi.fn());
 const dispose = vi.hoisted(() => vi.fn());
@@ -36,6 +37,11 @@ vi.mock('./views/events.js', () => ({
 
 vi.mock('./views/settings.js', () => ({
   settingsView: { id: 'settings', title: 'Settings', render: () => [], dispose },
+}));
+
+vi.mock('../config/preferences.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof Preferences>()),
+  needsOnboarding: () => false,
 }));
 
 const { runApp } = await import('./app.js');

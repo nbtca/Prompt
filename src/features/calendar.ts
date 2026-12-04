@@ -226,12 +226,17 @@ export const loadCalendarOrThrow = eventsFeed.load;
 export const loadCalendarOrCache = eventsFeed.loadOrCache;
 export const loadSchoolCalendarOrCache = schoolFeed.loadOrCache;
 
+/** Full-width brackets already carry their own spacing; a half-width space beside one reads as a double gap. */
+export function tidyCjkSpacing(text: string): string {
+  return text.replace(/ +([（【「『《])/gu, '$1').replace(/([）】」』》]) +/gu, '$1');
+}
+
 export function toDisplayEvent(e: CalendarEvent): Event {
   const trans = t();
   return {
     date: formatDate(e.start),
     time: e.isAllDay ? '' : formatTime(e.start),
-    title: sanitizeTerminalLine(e.title ?? trans.calendar.untitledEvent),
+    title: tidyCjkSpacing(sanitizeTerminalLine(e.title ?? trans.calendar.untitledEvent)),
     location: sanitizeTerminalLine(e.location ?? trans.calendar.tbdLocation),
     description: sanitizeTerminalText(e.description ?? ''),
     startDate: e.start,

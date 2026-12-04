@@ -35,10 +35,11 @@ export function globalShortcuts(tabCount: number): Shortcut[] {
   return [
     ...(tabCount > 1 ? [{ key: `1-${String(tabCount)}`, label: trans.help.tabs }] : []),
     { key: 'Tab', label: trans.help.nextTab },
-    { key: `${updown} / j k`, label: trans.help.scroll },
+    { key: `${updown} / j k`, label: trans.help.scrollOrMove },
     { key: `PgUp/PgDn / ${pickIcon('␣', 'Space')}`, label: trans.help.page },
     { key: 'Home/End / g G', label: trans.help.ends },
     { key: pickIcon('⏎', 'Enter'), label: trans.help.open },
+    { key: '/', label: trans.help.search },
     { key: 'Esc', label: trans.help.back },
     { key: 'q', label: trans.help.quit },
   ];

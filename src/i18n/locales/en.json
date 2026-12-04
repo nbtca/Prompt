@@ -52,14 +52,16 @@
     "sectionView": "Here",
     "tabs": "Switch tab",
     "nextTab": "Next tab",
-    "scroll": "Scroll a line",
+    "scroll": "Scroll",
     "page": "Scroll a page",
     "ends": "Jump to top or bottom",
     "open": "Open",
     "back": "Back",
     "quit": "Quit",
     "close": "Esc or ? to close",
-    "hint": "? keys"
+    "hint": "? keys",
+    "scrollOrMove": "Move or scroll",
+    "search": "Search everything"
   },
   "menu": {
     "home": "Home",
@@ -156,7 +158,10 @@
       "minutes": "{minutes}m"
     },
     "offlineError": "Couldn't load the events calendar. You may be offline.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "recurringLegend": "{mark} recurring",
+    "helpHeatmapMove": "Move by day / week",
+    "helpHeatmapOpen": "List that day"
   },
   "docs": {
     "loading": "Loading documentation list...",
@@ -213,7 +218,9 @@
     "offlineHint": "Try again later, or read them at https://docs.nbtca.space",
     "retryLoad": "Retry",
     "searchResultsTitle": "Results for “{query}” {sep} {count}",
-    "searchProgress": "Searching every document: {done} of {total} checked"
+    "searchProgress": "Searching every document: {done} of {total} checked",
+    "recent": "Recently read",
+    "recentEmpty": "Nothing read yet"
   },
   "links": {
     "choose": "Links",
@@ -460,8 +467,6 @@
     "weekTooSmall": "Too small for the whole week; showing one day",
     "termPickerNeedsLogin": "Log in to the school system to switch terms.",
     "termPickerLoginAction": "Log in",
-    "homeLoginCta": "Open {tab} and choose “{action}” to see your classes here.",
-    "homeLoginCtaCompact": "Log in from {tab}.",
     "helpSwitchDay": "Switch day",
     "helpPickClass": "Pick a class",
     "helpOpenClass": "Class details",
@@ -471,7 +476,12 @@
     "untimedNote": "time to be announced",
     "weekNext": "Next week",
     "weekPrevious": "Last week",
-    "weekToday": "this week"
+    "weekToday": "this week",
+    "homeLoginKey": "Press Enter to log in and your classes appear here.",
+    "homeLoginKeyCompact": "Press Enter to log in",
+    "homeLoginHelp": "Log in to see your timetable",
+    "homeStatusTerm": "Week {week}",
+    "homeStatusBreak": "{days} days until {title}"
   },
   "theme": {
     "current": "Current theme settings",
@@ -492,13 +502,19 @@
     "reset": "Theme settings reset",
     "resetLabel": "Reset to Defaults",
     "resetSessionOnly": "Theme settings reset for this session only (failed to save config)",
-    "resetConfirm": "Reset icon mode, color mode, and picture detail to their defaults?",
+    "resetConfirm": "Reset icons, colors, picture detail, and decoration to their defaults?",
     "iconUpdated": "Icon mode updated",
     "iconUpdatedSessionOnly": "Icon mode changed for this session only (failed to save config)",
     "colorUpdated": "Color mode updated",
     "colorUpdatedSessionOnly": "Color mode changed for this session only (failed to save config)",
     "usage": "Usage: nbtca theme | nbtca theme icon <auto|ascii|unicode> | nbtca theme color <auto|on|off> | nbtca theme reset",
-    "invalidValue": "Invalid value. Use one of:"
+    "invalidValue": "Invalid value. Use one of:",
+    "decoration": "Decoration",
+    "decorationAll": "All pages",
+    "decorationHome": "Home only",
+    "decorationOff": "Off",
+    "decorationUpdated": "Decoration updated",
+    "decorationUpdatedSessionOnly": "Decoration changed for this session only (could not save config)"
   },
   "recap": {
     "title": "Term recap",
@@ -597,5 +613,32 @@
   "prompt": {
     "endsIn": "{minutes} min left",
     "startsIn": "in {minutes} min"
+  },
+  "search": {
+    "title": "Search",
+    "prompt": "Search events, docs, and courses",
+    "placeholder": "Type a keyword",
+    "hint": "Type a keyword and press Enter",
+    "noResults": "No results for \"{query}\"",
+    "results": "\"{query}\" · {count} results",
+    "groupEvents": "Events",
+    "groupDocs": "Docs",
+    "groupCourses": "Courses",
+    "docsOffline": "Docs search covers cached documents only"
+  },
+  "welcome": {
+    "title": "Welcome to NBTCA Prompt",
+    "body": "The computer association in your terminal: events, the school calendar, your timetable, exams, grades, and the knowledge base.",
+    "language": "Language",
+    "icons": "Does your terminal show symbols like → ● ↻?",
+    "iconsYes": "Yes, use Unicode icons",
+    "iconsNo": "No, use ASCII",
+    "next": "Next steps",
+    "tipTabs": "1-5 or Tab switches pages",
+    "tipLogin": "Press Enter on Home to log in",
+    "tipSearch": "Press / to search everything",
+    "tipHelp": "Press ? any time to list keys",
+    "start": "Get started",
+    "skip": "Esc to skip"
   }
 }

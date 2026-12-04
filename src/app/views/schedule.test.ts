@@ -137,6 +137,7 @@ function fakeCtx(): AppContext {
     runClassic: vi.fn(async (fn: () => Promise<void>) => {
       await fn();
     }),
+    navigate: vi.fn(),
     quit: vi.fn(),
   };
 }
@@ -184,6 +185,7 @@ describe('scheduleView.load() with an expired session', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -270,6 +272,7 @@ describe('scheduleView.load() with no session — public view', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -285,6 +288,18 @@ describe('scheduleView.load() with no session — public view', () => {
     const out = stripAnsi(scheduleView.render(ctx).join('\n'));
     expect(out).toContain(t().timetable.publicLoginAction);
     expect(out).not.toContain(t().timetable.studentId);
+  });
+
+  it('lists the exam and grade keys of the public menu in help', async () => {
+    vi.mocked(loadCurrentPointer).mockReturnValue(null);
+    sessionStoreLoad.mockReturnValue(null);
+
+    await scheduleView.load(fakeCtx());
+
+    expect(scheduleView.shortcuts()).toEqual([
+      { key: 'a', label: t().records.exams },
+      { key: 'c', label: t().records.grades },
+    ]);
   });
 
   it('derives the public academic window through nbtcal', async () => {
@@ -354,6 +369,7 @@ describe('scheduleView — hub navigation', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
   }
@@ -743,6 +759,7 @@ describe('scheduleView lifecycle', () => {
       runClassic: vi.fn(async (fn: () => Promise<void>) => {
         await fn();
       }),
+      navigate: vi.fn(),
       quit: vi.fn(),
     };
     return { ctx, rerender };

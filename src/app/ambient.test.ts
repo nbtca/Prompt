@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { withAmbient, type AmbientSpec } from './ambient.js';
+import { planAmbient, withAmbient, type AmbientSpec } from './ambient.js';
 import { eventIconConference } from '../art/bitmaps.js';
 import { stripAnsi, visualWidth } from '../core/text.js';
 
@@ -106,5 +106,21 @@ describe('withAmbient', () => {
     expect(withAmbient(body, { kind: 'sky', rest: true }, 120, 38, noon).length).toBeGreaterThan(
       body.length + 8,
     );
+  });
+});
+
+describe('planAmbient', () => {
+  const shelf: AmbientSpec = { kind: 'shelf' };
+
+  it('keeps every page picture by default', () => {
+    expect(planAmbient('home', { kind: 'sky' }, 'all')).toEqual({ kind: 'sky' });
+    expect(planAmbient('docs', shelf, 'all')).toEqual(shelf);
+  });
+
+  it('keeps only Home when asked, and nothing when off', () => {
+    expect(planAmbient('home', shelf, 'home')).toBeDefined();
+    expect(planAmbient('docs', shelf, 'home')).toBeUndefined();
+    expect(planAmbient('home', shelf, 'off')).toBeUndefined();
+    expect(planAmbient('home', undefined, 'all')).toBeUndefined();
   });
 });

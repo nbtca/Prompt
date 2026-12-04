@@ -33,6 +33,7 @@ function ctx() {
     bodyRows: 19,
     resetScroll: vi.fn(),
     rerender: vi.fn(),
+    navigate: vi.fn(),
     quit: vi.fn(),
     runClassic: vi.fn(),
   } satisfies AppContext;

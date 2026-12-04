@@ -1,5 +1,6 @@
 import type { Calendar, CalendarEvent } from '@nbtca/nbtcal';
-import type { AppContext, View } from '../view.js';
+import type { AppContext, View, ViewIntent } from '../view.js';
+import type { SearchSources } from '../search.js';
 import type { AmbientSpec } from '../ambient.js';
 import { eventIcon, eventKind } from '../../features/event-art.js';
 import { STAR_COLORS, type EventStar } from '../../art/star-map.js';
@@ -11,6 +12,7 @@ import { TextField } from '../fields/text-field.js';
 import { hubShowsHeatmap, renderEvents, type EventsViewState } from './events-render.js';
 import { setVimKeysActive } from '../../core/vim-keys.js';
 import { glyph } from '../../core/theme.js';
+import { pickIcon } from '../../core/icons.js';
 import { padEndV, visualWidth } from '../../core/text.js';
 import type { MenuOption } from '../../core/components/menu.js';
 import { fmt, t } from '../../i18n/index.js';
@@ -19,6 +21,7 @@ import {
   eventWhen,
   exportEventIcs,
   loadCalendarOrCache,
+  peekCalendar,
   recurringMark,
   toDisplayEvent,
   yearHeatmap,
@@ -263,6 +266,35 @@ export const eventsView = {
 
   isBusy(): boolean {
     return state.mode === 'loading';
+  },
+
+  searchSource(): Partial<SearchSources> {
+    const source = calendar ?? peekCalendar();
+    return source ? { calendar: source } : {};
+  },
+
+  enter(intent: ViewIntent): void {
+    if (intent.kind !== 'event' || !calendar) return;
+    const at = new Date(intent.start);
+    const match = calendar
+      .inRange(new Date(intent.start - 1), new Date(intent.start + 1))
+      .find((event) => event.uid === intent.uid && event.start.getTime() === at.getTime());
+    if (!match) return;
+    if (state.mode !== 'hub') goToHub();
+    showDetail(match);
+  },
+
+  shortcuts(): readonly { key: string; label: string }[] {
+    const trans = t();
+    if (state.mode === 'heatmap') {
+      return [
+        { key: pickIcon('↑↓ ←→', 'arrows'), label: trans.calendar.helpHeatmapMove },
+        { key: pickIcon('⏎', 'Enter'), label: trans.calendar.helpHeatmapOpen },
+      ];
+    }
+    if (state.mode === 'detail')
+      return [{ key: pickIcon('⏎', 'Enter'), label: trans.calendar.exportIcs }];
+    return [];
   },
 
   capturesInput(): boolean {

@@ -1,6 +1,7 @@
 import type { EventStar } from '../../art/star-map.js';
 import type { CalendarEvent, HeatmapBucket } from '@nbtca/nbtcal';
 import { glyph, type, space } from '../../core/theme.js';
+import { pickIcon } from '../../core/icons.js';
 import { fmt, t } from '../../i18n/index.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import { offlineNotice } from '../chrome.js';
@@ -138,7 +139,20 @@ function renderHubBody(
     if (eventLines.length === 0 && state.hubField && fieldRows > 3) {
       eventLines = collectEventLines(Math.min(3, rows));
     }
-    if (eventLines.length > 0) lines.push(...activityHeading, ...eventLines, '');
+    if (eventLines.length > 0) {
+      const spare =
+        rows - lines.length - activityHeading.length - eventLines.length - 1 - fieldRows;
+      const shown = state.recentEvents.slice(0, eventLines.length);
+      const legend =
+        spare >= 1 && shown.some((event) => event.recurring)
+          ? wrappedIndentedLines(
+              fmt(trans.calendar.recurringLegend, { mark: pickIcon('↻', '~') }),
+              cols,
+              type.muted,
+            )
+          : [];
+      lines.push(...activityHeading, ...eventLines, ...legend, '');
+    }
   } else if (!state.nextEvent) {
     const fieldRows = state.hubField?.render(Number.POSITIVE_INFINITY, cols).length ?? 0;
     const notice = [

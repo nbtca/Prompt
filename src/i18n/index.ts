@@ -74,8 +74,13 @@ export interface Translations {
     quit: string;
     close: string;
     hint: string;
+    scrollOrMove: string;
+    search: string;
   };
   calendar: {
+    recurringLegend: string;
+    helpHeatmapMove: string;
+    helpHeatmapOpen: string;
     loading: string;
     noEvents: string;
     error: string;
@@ -141,6 +146,8 @@ export interface Translations {
     };
   };
   docs: {
+    recent: string;
+    recentEmpty: string;
     loading: string;
     loadingDir: string;
     categoryAbout: string;
@@ -243,7 +250,14 @@ export interface Translations {
     intervalNeedsWatch: string;
   };
   records: typeof englishTranslationSchema.records;
+  search: typeof englishTranslationSchema.search;
+  welcome: typeof englishTranslationSchema.welcome;
   timetable: {
+    homeLoginKey: string;
+    homeLoginKeyCompact: string;
+    homeLoginHelp: string;
+    homeStatusTerm: string;
+    homeStatusBreak: string;
     menuTitle: string;
     actionExport: string;
     actionTerms: string;
@@ -384,8 +398,6 @@ export interface Translations {
     weekTooSmall: string;
     termPickerNeedsLogin: string;
     termPickerLoginAction: string;
-    homeLoginCta: string;
-    homeLoginCtaCompact: string;
     helpSwitchDay: string;
     helpPickClass: string;
     helpOpenClass: string;
@@ -419,6 +431,12 @@ export interface Translations {
     colorUpdatedSessionOnly: string;
     usage: string;
     invalidValue: string;
+    decoration: string;
+    decorationAll: string;
+    decorationHome: string;
+    decorationOff: string;
+    decorationUpdated: string;
+    decorationUpdatedSessionOnly: string;
   };
   recap: {
     title: string;

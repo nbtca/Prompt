@@ -7,7 +7,8 @@ import {
   type NbtTimetableClient,
   type Timetable,
 } from '@nbtca/nbtcal/timetable';
-import type { AppContext, View } from '../view.js';
+import type { AppContext, View, ViewIntent } from '../view.js';
+import type { SearchSources } from '../search.js';
 import type { AmbientSpec } from '../ambient.js';
 import { captureFooterHint, digitTabHint, fitFooterHint, passiveFooterHint } from '../chrome.js';
 import { ListField, computeMaxVisible } from '../fields/list-field.js';
@@ -65,6 +66,7 @@ import {
 import { sanitizeAcademicTerm, sanitizeTimetable } from '../../features/timetable-sanitize.js';
 import { addLocalDays, parseLocalMonday } from '../../core/calendar-day.js';
 import { StudentRecordsPanel } from './student-records.js';
+import { peekSchedule } from '../../features/schedule-view.js';
 import { termRecap } from '../../features/term-recap.js';
 import { COUNT_UP_MS, recapCards } from './term-recap-render.js';
 import { getCapabilities } from '../../core/capabilities.js';
@@ -453,6 +455,20 @@ async function openStudentRecords(
   }
 }
 
+/** Opens the first meeting of a course by name, as if picked from the grid. */
+function openCourse(name: string): void {
+  if (state.mode !== 'hub' && !returnToHub()) return;
+  const meeting = state.timetable?.meetings.find((candidate) => candidate.courseName === name);
+  if (!meeting) return;
+  state = { ...state, mode: 'meetingDetail', detailMeeting: meeting, detailFrom: 'hub' };
+}
+
+function startLogin(ctx: AppContext): void {
+  pendingRecordsKind = null;
+  if (session) void afterAuthenticated(ctx, session, lifecycleGeneration);
+  else goToLoginId();
+}
+
 function logout(ctx: AppContext): void {
   const generation = ++lifecycleGeneration;
   pendingRecordsKind = null;
@@ -492,6 +508,20 @@ export const scheduleView = {
     await refreshFromNetwork(ctx, generation);
   },
 
+  searchSource(): Partial<SearchSources> {
+    const timetable = state.timetable ?? peekSchedule()?.timetable;
+    return timetable ? { timetable } : {};
+  },
+
+  claimsKey(key: string): boolean {
+    return state.mode === 'records' && key === '/';
+  },
+
+  enter(intent: ViewIntent, ctx: AppContext): void {
+    if (intent.kind === 'login' && state.mode === 'public') startLogin(ctx);
+    if (intent.kind === 'course' && state.timetable) openCourse(intent.name);
+  },
+
   async dispose(): Promise<void> {
     lifecycleGeneration += 1;
     pendingRecordsKind = null;
@@ -527,10 +557,6 @@ export const scheduleView = {
     return state.mode === 'loading';
   },
 
-  wideFrame(): boolean {
-    return state.mode === 'week' || state.mode === 'hub';
-  },
-
   scrollsBody(): boolean {
     return state.mode === 'records' && !recordsPanel?.capturesPageKeys();
   },
@@ -541,6 +567,13 @@ export const scheduleView = {
 
   shortcuts(): readonly { key: string; label: string }[] {
     if (state.mode === 'records') return recordsPanel?.shortcuts() ?? [];
+    if (state.mode === 'public') {
+      const records = t().records;
+      return [
+        { key: 'a', label: records.exams },
+        { key: 'c', label: records.grades },
+      ];
+    }
     if ((state.mode !== 'hub' && state.mode !== 'week') || !state.timetable) return [];
     const trans = t();
     const keys = gridKeys();
@@ -632,13 +665,15 @@ export const scheduleView = {
   handleKey(key: string, ctx: AppContext): void {
     switch (state.mode) {
       case 'public': {
+        if (key === 'a' || key === 'c') {
+          void openStudentRecords(ctx, key === 'a' ? 'exams' : 'grades');
+          return;
+        }
         const result = state.publicField?.handleKey(key);
         if (result?.selected === 'exams' || result?.selected === 'grades') {
           void openStudentRecords(ctx, result.selected);
         } else if (result?.selected === 'login') {
-          pendingRecordsKind = null;
-          if (session) void afterAuthenticated(ctx, session, lifecycleGeneration);
-          else goToLoginId();
+          startLogin(ctx);
         }
         return;
       }

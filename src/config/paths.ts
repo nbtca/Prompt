@@ -34,6 +34,11 @@ export function getConfigDir(): string {
   return xdgDir;
 }
 
+/** Every place a config file may live, current first. */
+export function getConfigDirCandidates(): string[] {
+  return [getXdgConfigDir(), getLegacyConfigDir()];
+}
+
 export function getWritableConfigDir(): string {
   const dir = getXdgConfigDir();
   mkdirSync(dir, { recursive: true });

@@ -7,6 +7,8 @@ import { starMapScene, type EventStar } from '../art/star-map.js';
 import { teaCup } from '../art/motifs.js';
 import { gasGiantLines, moonLines, planetSize } from '../art/planet.js';
 import { space } from '../core/theme.js';
+import type { Decoration } from '../config/preferences.js';
+import type { ViewId } from './keys.js';
 
 /** What a page draws in the space its content leaves empty. */
 export type AmbientSpec =
@@ -86,6 +88,17 @@ function compact(spec: AmbientSpec, cols: number, rows: number, now: Date): stri
     3,
   );
   return factor >= 2 ? renderBitmap(scaleBitmap(spec.icon, factor)) : undefined;
+}
+
+/** Applies the decoration preference to the picture a page asks for. */
+export function planAmbient(
+  view: ViewId,
+  spec: AmbientSpec | undefined,
+  decoration: Decoration,
+): AmbientSpec | undefined {
+  if (!spec || decoration === 'off') return undefined;
+  if (decoration === 'home' && view !== 'home') return undefined;
+  return spec;
 }
 
 /**
