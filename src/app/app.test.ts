@@ -49,7 +49,7 @@ vi.mock('../core/capabilities.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Capabilities>();
   return {
     ...actual,
-    getCapabilities: () => ({ ...actual.getCapabilities(), reducedMotion: true }),
+    getCapabilities: () => ({ ...actual.getCapabilities(), reducedMotion: true, motion: 'none' }),
   };
 });
 

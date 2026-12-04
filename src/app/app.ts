@@ -456,7 +456,7 @@ export async function runApp(): Promise<void> {
     scroll = 0;
     if (id !== view) {
       startReveal();
-      if (!getCapabilities().reducedMotion) {
+      if (getCapabilities().motion !== 'none') {
         tabGlowAt = Date.now();
         animateFor(TAB_GLOW_MS);
       }

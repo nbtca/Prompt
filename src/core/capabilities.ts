@@ -6,26 +6,26 @@ export interface Capabilities {
   unicode: boolean;
   color: boolean;
   reducedMotion: boolean;
+  motion: MotionLevel;
 }
+
+export type MotionLevel = 'none' | 'basic' | 'full';
 
 function isTty(value: unknown): boolean {
   return value === true;
 }
 
-export function deriveReducedMotion(o: {
+export function deriveMotion(o: {
   isTTY: boolean;
   color: boolean;
-  unicode: boolean;
   env?: NodeJS.ProcessEnv;
-}): boolean {
+}): MotionLevel {
   const env = o.env ?? process.env;
-  if (!o.isTTY) return true;
-  if (env['NBTCA_NO_MOTION']) return true;
-  if (env['CI']) return true;
-  if ((env['TERM'] ?? '').toLowerCase() === 'dumb') return true;
-  if (!o.color) return true;
-  if (!o.unicode) return true;
-  return false;
+  if (!o.isTTY || env['CI'] || (env['TERM'] ?? '').toLowerCase() === 'dumb') return 'none';
+  if (env['NBTCA_NO_MOTION']) return 'none';
+  const asked = (env['NBTCA_MOTION'] ?? '').toLowerCase();
+  if (asked === 'none' || asked === 'basic' || asked === 'full') return asked;
+  return o.color ? 'full' : 'none';
 }
 
 function detectColor(): boolean {
@@ -43,8 +43,8 @@ export function getCapabilities(): Capabilities {
   const isTTY = isTty(process.stdout.isTTY) && isTty(process.stdin.isTTY);
   const unicode = useUnicodeIcons();
   const color = detectColor();
-  const reducedMotion = deriveReducedMotion({ isTTY, color, unicode });
-  cached = { isTTY, unicode, color, reducedMotion };
+  const motion = deriveMotion({ isTTY, color });
+  cached = { isTTY, unicode, color, reducedMotion: motion !== 'full', motion };
   return cached;
 }
 

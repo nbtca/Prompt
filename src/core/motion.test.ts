@@ -161,6 +161,7 @@ describe('needsFrame', () => {
       unicode: true,
       color: true,
       reducedMotion: false,
+      motion: 'full',
     });
     try {
       animateFor(100, 1000);

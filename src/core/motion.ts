@@ -22,7 +22,7 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 let animateUntil = 0;
 
 export function animateFor(durationMs: number, now = Date.now()): void {
-  if (getCapabilities().reducedMotion) return;
+  if (getCapabilities().motion === 'none') return;
   animateUntil = Math.max(animateUntil, now + durationMs);
 }
 
