@@ -1,6 +1,6 @@
 import { startConfirmation } from '../../core/motion.js';
 import type { Calendar, CalendarEvent } from '@nbtca/nbtcal';
-import type { AppContext, View, ViewIntent } from '../view.js';
+import type { AppContext, View, ViewStatus, ViewIntent } from '../view.js';
 import type { SearchSources } from '../search.js';
 import type { AmbientSpec } from '../ambient.js';
 import { eventIcon, eventKind } from '../../features/event-art.js';
@@ -296,6 +296,14 @@ export const eventsView = {
 
   isLoading(): boolean {
     return state.mode === 'loading';
+  },
+
+  status(): ViewStatus | undefined {
+    if (state.mode === 'loading') return { kind: 'loading' };
+    if (!calendar) return undefined;
+    const at = calendarCheckedAt();
+    if (stale) return at ? { kind: 'offline', since: at } : { kind: 'offline' };
+    return at ? { kind: 'fresh', at } : undefined;
   },
 
   searchSource(): Partial<SearchSources> {

@@ -9,7 +9,13 @@ import {
   type GlobalKeyResult,
   type ViewId,
 } from './keys.js';
-import { captureFooterHint, renderHeader, renderFooter, resolveChromeLayout } from './chrome.js';
+import {
+  captureFooterHint,
+  renderHeader,
+  renderFooter,
+  resolveChromeLayout,
+  statusText,
+} from './chrome.js';
 import type { AppContext, AppSize, View, ViewIntent } from './view.js';
 import { homeView } from './views/home.js';
 import { planAmbient, withAmbient } from './ambient.js';
@@ -198,7 +204,8 @@ export async function runApp(): Promise<void> {
             ? t().help.close
             : active?.footerHint?.(tabs.length, cols, body.length > height),
       chrome.footerLines,
-      helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined,
+      (helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined) ??
+        (welcome || search || helpOpen ? undefined : statusText(active?.status?.())),
     );
     const frame = composeFrameLines(header, body, footer, rows, terminalCols, bodyScroll);
     const lines = revealing(frame, header.length, Math.max(header.length, rows - footer.length));

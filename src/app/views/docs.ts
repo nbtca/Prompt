@@ -1,4 +1,4 @@
-import type { AppContext, View, ViewIntent } from '../view.js';
+import type { AppContext, View, ViewIntent, ViewStatus } from '../view.js';
 import type { SearchSources } from '../search.js';
 import { loadRecentDocs, rememberRecentDoc } from '../../features/docs-recent.js';
 import type { AmbientSpec } from '../ambient.js';
@@ -38,6 +38,7 @@ let sections: DocSection[] = [];
 let archivedGroups = new Map<string, ListedDoc[]>();
 let loaded = false;
 let stale = false;
+let sectionsFetchedAt: Date | undefined;
 let loadedLanguage: Language | null = null;
 let currentSectionKey: string | null = null;
 let currentArchivedGroupKey: string | null = null;
@@ -584,6 +585,7 @@ export const docsView = {
       loaded = true;
       loadedLanguage = getCurrentLanguage();
       stale = false;
+      sectionsFetchedAt = new Date();
       if (!cached || (changed && state.mode === 'sections')) goToSections();
       else if (state.mode === 'sections') state = { ...state, stale };
     } catch {
@@ -635,6 +637,12 @@ export const docsView = {
     return (
       state.mode === 'loading' || state.mode === 'searchLoading' || state.mode === 'readerLoading'
     );
+  },
+
+  status(): ViewStatus | undefined {
+    if (docsView.isLoading()) return { kind: 'loading' };
+    if (stale) return { kind: 'offline' };
+    return sectionsFetchedAt ? { kind: 'fresh', at: sectionsFetchedAt } : undefined;
   },
 
   capturesInput(): boolean {

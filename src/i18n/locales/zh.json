@@ -11,6 +11,9 @@
     "moreBelow": "下方还有 {count} 项",
     "offline": "无法刷新，显示上次获取的内容",
     "offlineSince": "无法刷新，显示{age}获取的内容",
+    "syncing": "同步中",
+    "offlineShort": "离线",
+    "updatedAt": "{age}更新",
     "justNow": "刚才"
   },
   "almanac": {

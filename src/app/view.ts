@@ -26,6 +26,10 @@ export type ViewIntent =
   | { kind: 'doc'; path: string }
   | { kind: 'course'; name: string };
 
+/** Where the page's data stands, shown at the right end of the footer. */
+export type ViewStatus =
+  { kind: 'loading' } | { kind: 'fresh'; at: Date } | { kind: 'offline'; since?: Date };
+
 export interface View {
   id: ViewId;
   title: string;
@@ -41,6 +45,7 @@ export interface View {
   shortcuts?(): readonly { key: string; label: string }[];
   /** A picture for the space the page's content leaves empty; omitted while the page is busy with a form or a list. */
   ambient?(): AmbientSpec | undefined;
+  status?(): ViewStatus | undefined;
   isBusy?(): boolean;
   /** Waiting for content, as opposed to `isBusy`, which also covers a running animation. */
   isLoading?(): boolean;

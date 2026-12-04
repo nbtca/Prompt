@@ -23,6 +23,9 @@ export interface Translations {
     moreBelow: string;
     offline: string;
     offlineSince: string;
+    syncing: string;
+    offlineShort: string;
+    updatedAt: string;
     justNow: string;
   };
   menu: {

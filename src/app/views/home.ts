@@ -25,7 +25,7 @@ import {
   calendarCheckedAt,
 } from '../../features/calendar.js';
 import { weekdayShortLabel } from '../../features/schedule-render.js';
-import type { View, AppContext } from '../view.js';
+import type { View, AppContext, ViewStatus } from '../view.js';
 import type { AmbientSpec } from '../ambient.js';
 import { offlineNotice, passiveFooterHint } from '../chrome.js';
 import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
@@ -474,6 +474,17 @@ export const homeView = {
 
   isLoading(): boolean {
     return data.loading === true && data.eventLines === undefined;
+  },
+
+  status(): ViewStatus | undefined {
+    if (data.loading === true) return { kind: 'loading' };
+    if (data.eventsLoadFailed === true) {
+      return data.eventsCheckedAt
+        ? { kind: 'offline', since: data.eventsCheckedAt }
+        : { kind: 'offline' };
+    }
+    const at = data.eventLines === undefined ? undefined : calendarCheckedAt();
+    return at ? { kind: 'fresh', at } : undefined;
   },
 
   render(ctx: AppContext): string[] {

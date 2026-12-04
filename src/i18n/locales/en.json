@@ -11,6 +11,9 @@
     "moreBelow": "{count} more below",
     "offline": "Refresh failed; showing cache",
     "offlineSince": "Refresh failed; showing data from {age}",
+    "syncing": "Syncing",
+    "offlineShort": "Offline",
+    "updatedAt": "Updated {age}",
     "justNow": "just now"
   },
   "almanac": {

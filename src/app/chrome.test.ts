@@ -5,6 +5,7 @@ import {
   captureFooterHint,
   dataAge,
   offlineNotice,
+  statusText,
   renderHeader,
   renderContextPath,
   renderFooter,
@@ -317,5 +318,28 @@ describe('dataAge', () => {
     const [line] = offlineNotice(80, ago(3 * 3_600_000), now).map(stripAnsi);
     expect(line).toContain('3 hours ago');
     expect(stripAnsi(offlineNotice(80)[0] ?? '')).toContain(t().common.offline);
+  });
+});
+
+describe('statusText', () => {
+  const now = new Date('2026-12-04T12:00:00+08:00');
+
+  it('says when the page was last updated, or that it is offline and since when', () => {
+    expect(statusText(undefined, now)).toBeUndefined();
+    expect(stripAnsi(statusText({ kind: 'fresh', at: now }, now) ?? '')).toContain(
+      t().common.justNow,
+    );
+    const offline = stripAnsi(
+      statusText({ kind: 'offline', since: new Date(now.getTime() - 2 * 3_600_000) }, now) ?? '',
+    );
+    expect(offline).toContain(t().common.offlineShort);
+    expect(offline).toMatch(/2/);
+    expect(stripAnsi(statusText({ kind: 'loading' }, now) ?? '')).toContain(t().common.syncing);
+  });
+
+  it('sits at the right end of the footer when there is room', () => {
+    const status = statusText({ kind: 'fresh', at: now }, now);
+    const line = stripAnsi(renderFooter('home', 100, 5, 'q quit', 1, status)[0] ?? '');
+    expect(line.trimEnd().endsWith(stripAnsi(status ?? ''))).toBe(true);
   });
 });
