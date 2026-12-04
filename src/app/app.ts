@@ -12,7 +12,8 @@ import { captureFooterHint, renderHeader, renderFooter, resolveChromeLayout } fr
 import type { AppContext, AppSize, View, ViewIntent } from './view.js';
 import { homeView } from './views/home.js';
 import { planAmbient, withAmbient } from './ambient.js';
-import { resolveDecoration } from '../config/preferences.js';
+import { needsOnboarding, resolveDecoration } from '../config/preferences.js';
+import { Welcome } from './welcome.js';
 import { scheduleView } from './views/schedule.js';
 import { docsView } from './views/docs.js';
 import { eventsView } from './views/events.js';
@@ -42,6 +43,7 @@ export async function runApp(): Promise<void> {
   let busyTimer: ReturnType<typeof setTimeout> | undefined;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
+  let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
   let painted: { cols: number; lines: string[] } | undefined;
   let lastBody = { length: 0, height: 0 };
   let title: string | undefined;
@@ -129,18 +131,20 @@ export async function runApp(): Promise<void> {
     const header = renderHeader(tabs, view, cols, chrome.headerLines, active?.contextPath?.());
     const activeTab = tabs.find((tab) => tab.id === view);
     const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
-    const body = search
-      ? search.render(cols, ctx.bodyRows)
-      : helpOpen
-        ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
-        : withAmbient(
-            active?.render(ctx) ?? [],
-            plan?.spec,
-            cols,
-            ctx.bodyRows,
-            undefined,
-            plan?.muted,
-          );
+    const body = welcome
+      ? welcome.render(cols, ctx.bodyRows)
+      : search
+        ? search.render(cols, ctx.bodyRows)
+        : helpOpen
+          ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
+          : withAmbient(
+              active?.render(ctx) ?? [],
+              plan?.spec,
+              cols,
+              ctx.bodyRows,
+              undefined,
+              plan?.muted,
+            );
     const bodyScroll =
       search || helpOpen
         ? search
@@ -155,11 +159,13 @@ export async function runApp(): Promise<void> {
       view,
       cols,
       tabs.length,
-      search
-        ? captureFooterHint(cols)
-        : helpOpen
-          ? t().help.close
-          : active?.footerHint?.(tabs.length, cols, body.length > height),
+      welcome
+        ? welcome.footerHint()
+        : search
+          ? captureFooterHint(cols)
+          : helpOpen
+            ? t().help.close
+            : active?.footerHint?.(tabs.length, cols, body.length > height),
       chrome.footerLines,
       helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined,
     );
@@ -204,6 +210,15 @@ export async function runApp(): Promise<void> {
       quit();
       return;
     } // Ctrl-C always quits, even mid-capture.
+    if (welcome) {
+      if (key === 'q') {
+        quit();
+        return;
+      }
+      if (welcome.handleKey(key)) welcome = undefined;
+      render();
+      return;
+    }
     if (search) {
       handleSearchKey(key);
       return;

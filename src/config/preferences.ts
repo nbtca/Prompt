@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import chalk from 'chalk';
-import { getConfigDir, getWritableConfigDir } from './paths.js';
+import { getConfigDir, getConfigDirCandidates, getWritableConfigDir } from './paths.js';
 
 export type IconMode = 'auto' | 'ascii' | 'unicode';
 export type ColorMode = 'auto' | 'on' | 'off';
@@ -106,10 +106,10 @@ export function resetPreferences(): boolean {
 
 /** A first launch: neither preferences nor a language choice has ever been saved. */
 export function needsOnboarding(): boolean {
-  const dir = getConfigDir();
-  return (
-    !fs.existsSync(path.join(dir, 'preferences.json')) &&
-    !fs.existsSync(path.join(dir, 'language.json'))
+  return getConfigDirCandidates().every(
+    (dir) =>
+      !fs.existsSync(path.join(dir, 'preferences.json')) &&
+      !fs.existsSync(path.join(dir, 'language.json')),
   );
 }
 
