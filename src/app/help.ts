@@ -40,6 +40,7 @@ export function globalShortcuts(tabCount: number): Shortcut[] {
     { key: 'Home/End / g G', label: trans.help.ends },
     { key: pickIcon('⏎', 'Enter'), label: trans.help.open },
     { key: '/', label: trans.help.search },
+    { key: 'Ctrl+O', label: trans.help.jumpBack },
     { key: 'Esc', label: trans.help.back },
     { key: 'q', label: trans.help.quit },
   ];

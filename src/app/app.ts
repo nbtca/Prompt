@@ -32,6 +32,7 @@ import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
 const TAB_GLOW_MS = 240;
+const CTRL_O = '\x0f';
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -49,6 +50,8 @@ export async function runApp(): Promise<void> {
   let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let revealAt: number | undefined;
   let tabGlowAt: number | undefined;
+  let jumpedFrom: { view: ViewId; scroll: number } | undefined;
+  let searchedFrom: { view: ViewId; scroll: number } | undefined;
   let wasLoading = false;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
@@ -271,6 +274,14 @@ export async function runApp(): Promise<void> {
       render();
       return;
     }
+    if (key === CTRL_O && jumpedFrom) {
+      const back = jumpedFrom;
+      jumpedFrom = undefined;
+      helpOpen = false;
+      switchTo(back.view);
+      scrollTo(back.scroll);
+      return;
+    }
     if (key === '/' && !active?.claimsKey?.(key)) {
       openSearch();
       return;
@@ -298,10 +309,12 @@ export async function runApp(): Promise<void> {
         render();
         return;
       }
+      jumpedFrom = undefined;
       switchTo('home');
       return;
     }
     if (g.switchTo) {
+      jumpedFrom = undefined;
       switchTo(g.switchTo);
       return;
     }
@@ -324,6 +337,7 @@ export async function runApp(): Promise<void> {
 
   function openSearch(): void {
     helpOpen = false;
+    searchedFrom = { view, scroll };
     search = new GlobalSearch(searchSources);
     startReveal();
     setVimKeysActive(false);
@@ -347,6 +361,7 @@ export async function runApp(): Promise<void> {
     }
     if (outcome) {
       closeSearch();
+      jumpedFrom = searchedFrom;
       ctx.navigate(outcome.target.view, outcome.target.intent);
       return;
     }

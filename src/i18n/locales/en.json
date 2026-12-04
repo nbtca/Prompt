@@ -63,7 +63,8 @@
     "close": "Esc or ? to close",
     "hint": "? keys",
     "scrollOrMove": "Move or scroll",
-    "search": "Search everything"
+    "search": "Search everything",
+    "jumpBack": "Back to where you searched from"
   },
   "menu": {
     "home": "Home",

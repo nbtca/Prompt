@@ -78,6 +78,7 @@ export interface Translations {
     hint: string;
     scrollOrMove: string;
     search: string;
+    jumpBack: string;
   };
   calendar: {
     recurringLegend: string;

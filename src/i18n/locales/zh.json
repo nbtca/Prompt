@@ -63,7 +63,8 @@
     "close": "Esc 或 ? 关闭",
     "hint": "? 快捷键",
     "scrollOrMove": "移动选择或滚动",
-    "search": "全局搜索"
+    "search": "全局搜索",
+    "jumpBack": "回到搜索前的位置"
   },
   "menu": {
     "home": "首页",
