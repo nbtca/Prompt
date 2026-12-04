@@ -22,10 +22,13 @@ Or try it without installing: `npx @nbtca/prompt`.
 
 ## Interactive mode
 
-`nbtca` opens a full-screen client. Press `1`–`5` or `Tab` to switch tabs, and
-`?` to list every key.
+`nbtca` opens a full-screen client. Press `1`–`5` or `Tab` to switch tabs, `/`
+to search events, docs, and your courses from any tab, and `?` to list every
+key on the current page. The first launch asks for your language and whether
+your terminal shows Unicode symbols.
 
-- **Home**: today's classes and the next club events, over a seascape that
+- **Home**: the date and teaching week, today's classes, and the next club
+  events. Before you log in, `Enter` opens the campus login. All of it sits over a seascape that
   follows the campus sun and moon. Solar terms bring rain or snow, and New
   Year, the Spring Festival, the Lantern Festival, and the Mid-Autumn Festival
   light up the night. An owl keeps watch between 01:00 and 05:00, and March
@@ -49,8 +52,9 @@ Or try it without installing: `npx @nbtca/prompt`.
   year as a star map: one star per event, colored by kind, with nearby events
   of a kind joined into constellations.
 - **Docs**: read and search the knowledge base. It works even when GitHub is
-  unreachable.
-- **Settings**: language, icons, and colors.
+  unreachable. The last documents you read sit at the top of the menu.
+- **Settings**: language, icons, colors, and decoration (pictures on every
+  page, on Home only, or off).
 
 The first load needs a network connection. Cached events and school calendars
 remain available without an age limit; a failed refresh shows a cached-data notice.
