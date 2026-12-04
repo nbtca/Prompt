@@ -1,5 +1,6 @@
 import type { AppContext, View, ViewIntent } from '../view.js';
 import type { SearchSources } from '../search.js';
+import { loadRecentDocs, rememberRecentDoc } from '../../features/docs-recent.js';
 import type { AmbientSpec } from '../ambient.js';
 import { captureFooterHint, digitTabHint, fitFooterHint, passiveFooterHint } from '../chrome.js';
 import { ListField, computeMaxVisible } from '../fields/list-field.js';
@@ -126,10 +127,21 @@ function countHints(counts: readonly number[]): string[] {
   return counts.map((count) => String(count).padStart(width));
 }
 
+const RECENT_PREFIX = '__recent__:';
+const RECENT_SHOWN = 3;
+
 function buildSectionsField(): ListField {
   const trans = t();
   const counts = countHints(sections.map((sec) => sec.count));
+  const recent = loadRecentDocs()
+    .slice(0, RECENT_SHOWN)
+    .map((doc, index) => ({
+      value: `${RECENT_PREFIX}${doc.path}`,
+      label: `${pickIcon('↺', '>')} ${sanitizeTerminalLine(doc.title)}`,
+      ...(index === 0 ? { hint: trans.docs.recent } : {}),
+    }));
   const options = [
+    ...recent,
     ...sections.map((sec, index) => ({
       value: sec.key,
       label: sec.label,
@@ -486,6 +498,7 @@ async function openInReader(ctx: AppContext, path: string, pushCurrent: boolean)
     if (!isLifecycleActive(ctx, generation) || requestId !== readerRequestId) return;
     if (pushCurrent && previousPath) readerNavStack.push(previousPath);
     readerCurrentPath = path;
+    rememberRecentDoc({ path, title: doc.title });
     readerLoadingPrevState = null;
     state = {
       mode: 'reader',
@@ -810,6 +823,10 @@ export const docsView = {
         }
         if (result.selected === '__refresh__') {
           reloadDocs(ctx);
+          return;
+        }
+        if (result.selected.startsWith(RECENT_PREFIX)) {
+          enterReaderFrom(ctx, result.selected.slice(RECENT_PREFIX.length));
           return;
         }
         if (result.selected === '__browser__') {

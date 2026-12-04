@@ -2,6 +2,19 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import type { DocSection, ListedDoc, ReaderDoc, SearchDoc } from '../../features/docs.js';
 import type * as DocsModule from '../../features/docs.js';
 
+const recentDocs: { path: string; title: string }[] = [];
+vi.mock('../../features/docs-recent.js', () => ({
+  loadRecentDocs: () => [...recentDocs],
+  rememberRecentDoc: (doc: { path: string; title: string }) => {
+    const index = recentDocs.findIndex((item) => item.path === doc.path);
+    if (index >= 0) recentDocs.splice(index, 1);
+    recentDocs.unshift(doc);
+  },
+}));
+beforeEach(() => {
+  recentDocs.length = 0;
+});
+
 const fetchSectionsMock = vi.fn().mockResolvedValue([
   {
     key: 'guide',
@@ -1049,6 +1062,27 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     const out = stripAnsi(freshDocsView.render(ctx).join('\n'));
     expect(out).toContain('Other doc content, no further links.');
     expect(out).not.toContain('Overview'); // i.e. did not fall back into some other field's rendering
+  });
+
+  it('puts a document just read at the top of the sections menu and reopens it', async () => {
+    const ctx = fakeCtx();
+    await openTutorialFiles(ctx);
+    freshDocsView.handleKey('\x1b[B', ctx);
+    freshDocsView.handleKey('\r', ctx);
+    await flush();
+    freshDocsView.handleBack(ctx);
+    freshDocsView.handleBack(ctx);
+
+    const out = stripAnsi(freshDocsView.render(ctx).join('\n'));
+    expect(out).toMatch(/→ \S+ OS Skills\s+Recently read/u);
+
+    loadDocForReaderMock.mockClear();
+    freshDocsView.handleKey('\r', ctx);
+    await flush();
+    expect(loadDocForReaderMock).toHaveBeenCalledWith(
+      'tutorial/manual/os-skills.md',
+      expect.anything(),
+    );
   });
 
   it('Esc pops the link-following nav stack one doc at a time, then returns to the file list', async () => {
