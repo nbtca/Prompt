@@ -254,6 +254,7 @@ function printHelp(): void {
   console.log(`  status         ${trans.menu.statusDesc}`);
   console.log('  schedule <login|logout|status|terms|export>');
   console.log(`                 ${c.cmdSchedule}`);
+  console.log(`  today          ${c.cmdToday}`);
   console.log(`  prompt         ${c.cmdPrompt}`);
   console.log(`  exams          ${trans.records.exams}`);
   console.log(`  grades         ${trans.records.grades}`);

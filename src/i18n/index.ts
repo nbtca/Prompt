@@ -253,6 +253,7 @@ export interface Translations {
   records: typeof englishTranslationSchema.records;
   search: typeof englishTranslationSchema.search;
   welcome: typeof englishTranslationSchema.welcome;
+  today: typeof englishTranslationSchema.today;
   timetable: {
     homeLoginKey: string;
     homeLoginKeyCompact: string;
@@ -531,6 +532,7 @@ export interface Translations {
     requiresTty: string;
     requiresTtyHint: string;
     cmdPrompt: string;
+    cmdToday: string;
     flagShell: string;
   };
   prompt: {

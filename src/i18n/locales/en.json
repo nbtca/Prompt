@@ -609,6 +609,7 @@
     "requiresTty": "Interactive mode requires a TTY terminal.",
     "requiresTtyHint": "Use `nbtca --help` for command mode.",
     "cmdPrompt": "Print the current or next class for a shell prompt",
+    "cmdToday": "Classes and events left today",
     "flagShell": "Print the setup line for fish, zsh, bash, or tmux"
   },
   "prompt": {
@@ -626,6 +627,13 @@
     "groupDocs": "Docs",
     "groupCourses": "Courses",
     "docsOffline": "Docs search covers cached documents only"
+  },
+  "today": {
+    "class": "Class",
+    "event": "Event",
+    "allDay": "All day",
+    "now": "· now",
+    "empty": "Nothing left today"
   },
   "welcome": {
     "title": "Welcome to NBTCA Prompt",

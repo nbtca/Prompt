@@ -609,6 +609,7 @@
     "requiresTty": "交互模式需要 TTY 终端。",
     "requiresTtyHint": "使用 `nbtca --help` 查看命令模式。",
     "cmdPrompt": "为 shell 提示符输出正在上或即将开始的课",
+    "cmdToday": "今天还剩的课和活动",
     "flagShell": "输出接入 fish、zsh、bash 或 tmux 的配置"
   },
   "prompt": {
@@ -626,6 +627,13 @@
     "groupDocs": "文档",
     "groupCourses": "课程",
     "docsOffline": "文档只搜索已缓存的内容"
+  },
+  "today": {
+    "class": "课",
+    "event": "活动",
+    "allDay": "全天",
+    "now": "· 进行中",
+    "empty": "今天没有剩下的课和活动"
   },
   "welcome": {
     "title": "欢迎使用 NBTCA Prompt",
