@@ -3,13 +3,20 @@ import type { Timetable } from '@nbtca/nbtcal/timetable';
 import { searchEvents } from '../features/calendar-query.js';
 import { eventWhen, toDisplayEvent } from '../features/calendar.js';
 import type { ListedDoc } from '../features/docs.js';
-import { padEndV, visualWidth, wrapAnsiWithIndent } from '../core/text.js';
-import { glyph, space, type } from '../core/theme.js';
+import {
+  clipAnsiToVisualWidth,
+  padEndV,
+  truncate,
+  visualWidth,
+  wrapAnsiWithIndent,
+} from '../core/text.js';
+import { bodyEdge, glyph, space, type } from '../core/theme.js';
 import { fmt, t } from '../i18n/index.js';
 import type { MenuOption } from '../core/components/menu.js';
 import { ListField, computeMaxVisible, renderListFieldWithContext } from './fields/list-field.js';
 import { TextField } from './fields/text-field.js';
 import { matchesInitials } from '../core/pinyin.js';
+import { pickIcon } from '../core/icons.js';
 import type { ViewId } from './keys.js';
 import type { ViewIntent } from './view.js';
 
@@ -29,6 +36,7 @@ export interface SearchSources {
 }
 
 const PER_GROUP = 8;
+const PREVIEW_ROWS = 6;
 
 function includes(haystack: string | undefined, needle: string): boolean {
   const text = haystack ?? '';
@@ -135,10 +143,15 @@ export class GlobalSearch {
       if (result.selected === undefined) return undefined;
       return this.hits[Number(result.selected)];
     }
+    if (key === '\x1b[B' && this.field.currentValue.trim()) return this.submit(bodyRows);
     const result = this.field.handleKey(key);
     if (result.cancelled) return 'close';
     if (result.submitted === undefined) return undefined;
-    this.query = result.submitted.trim();
+    return this.submit(bodyRows);
+  }
+
+  private submit(bodyRows: number): SearchHit | 'close' | undefined {
+    this.query = this.field.currentValue.trim();
     if (!this.query) return 'close';
     this.hits = searchAll(this.query, this.sources(), new Date());
     if (this.hits.length === 0) {
@@ -165,6 +178,36 @@ export class GlobalSearch {
     return true;
   }
 
+  /** Matches for the query so far, so the user sees what Enter would open before pressing it. */
+  private previewLines(query: string, hits: SearchHit[], cols: number, rows: number): string[] {
+    const trans = t().search;
+    if (hits.length === 0) {
+      return [
+        ...wrapAnsiWithIndent(type.muted(fmt(trans.noResults, { query })), cols, space.indent),
+        '',
+      ];
+    }
+    const room = Math.max(0, Math.min(PREVIEW_ROWS, rows - 2));
+    const shown = hits.slice(0, room);
+    const labelWidth = Math.min(40, Math.max(0, ...shown.map((hit) => visualWidth(hit.label))));
+    const lines = shown.map((hit) => {
+      const label = truncate(hit.label, labelWidth, pickIcon('…', '~'));
+      const line = `${space.indent}  ${padEndV(label, labelWidth)}  ${type.muted(groupTitle(hit.group))}`;
+      return clipAnsiToVisualWidth(line, bodyEdge(cols));
+    });
+    const more = [
+      '',
+      `${space.indent}${type.hint(
+        fmt(trans.previewMore, {
+          count: hits.length,
+          enter: glyph.enter(),
+          down: pickIcon('↓', 'down'),
+        }),
+      )}`,
+    ];
+    return [...lines, ...more, ''];
+  }
+
   private buildResults(bodyRows: number): ListField {
     const labelWidth = Math.max(0, ...this.hits.map((hit) => visualWidth(hit.label)));
     const dot = glyph.sep();
@@ -184,7 +227,16 @@ export class GlobalSearch {
       const docsNote = this.sources().docs
         ? []
         : wrapAnsiWithIndent(type.muted(trans.docsOffline), cols, space.indent);
-      return [...heading, '', ...this.field.render(cols), '', ...docsNote];
+      const query = this.field.currentValue.trim();
+      const preview = query ? searchAll(query, this.sources(), new Date()) : [];
+      return [
+        ...heading,
+        '',
+        ...this.field.render(cols),
+        '',
+        ...(query ? this.previewLines(query, preview, cols, bodyRows - heading.length - 4) : []),
+        ...docsNote,
+      ];
     }
     this.results.setMaxVisible(computeMaxVisible(bodyRows - 2));
     const summary = wrapAnsiWithIndent(

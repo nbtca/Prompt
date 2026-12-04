@@ -634,6 +634,7 @@
     "groupEvents": "活动",
     "groupDocs": "文档",
     "groupCourses": "课程",
+    "previewMore": "共 {count} 条 · {enter} 或 {down} 选择",
     "docsOffline": "文档只搜索已缓存的内容"
   },
   "today": {

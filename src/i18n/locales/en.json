@@ -634,6 +634,7 @@
     "groupEvents": "Events",
     "groupDocs": "Docs",
     "groupCourses": "Courses",
+    "previewMore": "{count} matches · {enter} or {down} to pick",
     "docsOffline": "Docs search covers cached documents only"
   },
   "today": {
