@@ -11,7 +11,7 @@ import {
   displaySemesterLabel,
 } from '../../features/student-timetable.js';
 import { createStudentRecordsClient } from '../../features/student-records-client.js';
-import { fmt, t } from '../../i18n/index.js';
+import { t } from '../../i18n/index.js';
 import { ListField, computeMaxVisible, renderListFieldWithContext } from '../fields/list-field.js';
 import { END_KEYS, HOME_KEYS } from '../../core/components/menu.js';
 import { TextField } from '../fields/text-field.js';
@@ -285,19 +285,10 @@ export class StudentRecordsPanel {
   }
 
   private exportExams(data: Extract<StudentRecords, { kind: 'exams' }>): string {
-    const trans = t().records;
     const name = `exams-${this.termKey()}.ics`;
     const file = path.resolve(name);
     try {
-      const { written, skipped } = exportScheduledExams(
-        data,
-        file,
-        `${trans.exams} ${this.term.academicYearLabel} ${displaySemesterLabel(this.term)}`,
-      );
-      if (written === 0) return trans.exportNone;
-      return skipped > 0
-        ? fmt(trans.exportedSome, { count: written, file: name, skipped })
-        : fmt(trans.exported, { file: name });
+      return exportScheduledExams(data, file, this.term, name).message;
     } catch (error) {
       return safeMessage(error);
     }
