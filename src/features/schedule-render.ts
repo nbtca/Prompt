@@ -725,11 +725,12 @@ function formatWeekRange(weeks: readonly number[]): string {
   return parts.join(t().timetable.listSeparator);
 }
 
-type WeekState = 'held' | 'ahead' | 'off' | 'none';
+type WeekState = 'held' | 'ahead' | 'moved' | 'off' | 'none';
 
 const WEEK_MARKS: Record<WeekState, () => string> = {
   held: () => c.brand(pickIcon('■', '#')),
   ahead: () => type.body(pickIcon('□', 'o')),
+  moved: () => c.accent(pickIcon('↻', '~')),
   off: () => c.warn(pickIcon('×', 'x')),
   none: () => type.muted(pickIcon('·', '.')),
 };
@@ -739,6 +740,9 @@ function weekStates(progress: CourseProgress): WeekState[] {
   return Array.from({ length: progress.termWeeks }, (_, index) => {
     const week = index + 1;
     const sessions = progress.sessions.filter((o) => o.week === week);
+    if (sessions.some((o) => o.rescheduledFrom !== undefined && o.end.getTime() > at)) {
+      return 'moved';
+    }
     if (sessions.length > 0) {
       return sessions.every((o) => o.end.getTime() <= at) ? 'held' : 'ahead';
     }
@@ -771,6 +775,9 @@ function weekTimeline(progress: CourseProgress): string[] {
   }
   if (present.has('ahead')) {
     legend.push(`${WEEK_MARKS.ahead()} ${type.muted(trans.detailLegendAhead)}`);
+  }
+  if (present.has('moved')) {
+    legend.push(`${WEEK_MARKS.moved()} ${type.muted(trans.detailLegendMoved)}`);
   }
   if (present.has('off')) legend.push(`${WEEK_MARKS.off()} ${type.muted(trans.detailLegendOff)}`);
   return [type.muted(ruler), cells.join(' '), legend.join('   ')];
