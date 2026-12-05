@@ -68,6 +68,11 @@ to where you searched from.
 before each class and club event, with a desktop notification where the
 terminal supports one.
 
+**Stay current.** When a new version is out, the header says so. Press `U` to
+see every change since your version and update in place, or skip that version.
+
+![The update panel: a track from the installed version to the newest, and what changed in each release](.github/screenshots/update.webp)
+
 ## Keys
 
 | Key              | Action                          |
