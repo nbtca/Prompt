@@ -1,9 +1,10 @@
 import type { Calendar } from '@nbtca/nbtcal';
-import { campusDateTime, campusIsoDate, createTimetableSchedule } from '@nbtca/nbtcal/timetable';
+import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
 import { eventEnd } from './calendar-query.js';
 import { tidyCjkSpacing } from './calendar.js';
 import type { CachedSchedule } from './schedule-view.js';
 import { sanitizeTerminalLine } from '../core/text.js';
+import { termSchedule } from './school-days.js';
 
 const CAMPUS_CLOCK = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Shanghai',
@@ -34,9 +35,7 @@ export function todayAgenda(
   const items: AgendaItem[] = [];
   if (schedule) {
     try {
-      const occurrences = createTimetableSchedule(schedule.timetable, {
-        weekOneMonday: schedule.weekOneMonday,
-      }).occurrences();
+      const occurrences = termSchedule(schedule.timetable, schedule.weekOneMonday).occurrences();
       for (const o of occurrences) {
         if (o.date !== today || o.end.getTime() <= now.getTime()) continue;
         items.push({

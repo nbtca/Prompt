@@ -1,11 +1,11 @@
-import {
-  createTimetableSchedule,
-  type Timetable,
-  type TimetableMeeting,
-  type TimetablePeriod,
-  type TimetableSchedule,
-  type Weekday,
+import type {
+  Timetable,
+  TimetableMeeting,
+  TimetablePeriod,
+  TimetableSchedule,
+  Weekday,
 } from '@nbtca/nbtcal/timetable';
+import { termSchedule } from '../../features/school-days.js';
 
 export interface GridCursor {
   weekday: Weekday;
@@ -77,6 +77,7 @@ export function handleGridKey(
   cursor: GridCursor,
   tt: Timetable,
   week: number,
+  weekOne?: string,
 ): GridKeyResult {
   if (key === KEY_ARROW_LEFT) return { kind: 'moveCursor', cursor: moveCursorWeekday(cursor, -1) };
   if (key === KEY_ARROW_RIGHT) return { kind: 'moveCursor', cursor: moveCursorWeekday(cursor, 1) };
@@ -85,7 +86,7 @@ export function handleGridKey(
   if (key === KEY_ARROW_DOWN)
     return { kind: 'moveCursor', cursor: moveCursorPeriod(cursor, tt.periods, 1) };
   if (key === KEY_ENTER_CR || key === KEY_ENTER_LF) {
-    const meeting = createTimetableSchedule(tt).meetingAt(week, cursor.weekday, cursor.period);
+    const meeting = termSchedule(tt, weekOne).meetingAt(week, cursor.weekday, cursor.period);
     return meeting ? { kind: 'openDetail', meeting } : { kind: 'emptyCell' };
   }
   return { kind: 'none' };

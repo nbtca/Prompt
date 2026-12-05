@@ -1,11 +1,8 @@
-import {
-  campusIsoDate,
-  createTimetableSchedule,
-  type TimetableOccurrence,
-} from '@nbtca/nbtcal/timetable';
+import { campusIsoDate, type TimetableOccurrence } from '@nbtca/nbtcal/timetable';
 import { truncate } from '../core/text.js';
 import { fmt, t } from '../i18n/index.js';
 import type { CachedSchedule } from './schedule-view.js';
+import { termSchedule } from './school-days.js';
 
 const MINUTE_MS = 60_000;
 const COUNTDOWN_MINUTES = 60;
@@ -41,9 +38,7 @@ export function promptClass(
   now: Date = new Date(),
 ): PromptClass | undefined {
   try {
-    const schedule = createTimetableSchedule(cached.timetable, {
-      weekOneMonday: cached.weekOneMonday,
-    });
+    const schedule = termSchedule(cached.timetable, cached.weekOneMonday);
     const at = now.getTime();
     const current = schedule
       .occurrences()

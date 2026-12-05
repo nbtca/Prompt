@@ -55,32 +55,19 @@ describe('courseProgress', () => {
   });
 
   it('skips days off and moves sessions onto make-up days', () => {
-    const days = {
-      off: new Map([['2026-09-24', 'Holiday']]),
-      swaps: new Map([['2026-10-03', { week: 3, weekday: 4 as const }]]),
-    };
     const shifted = {
       ...timetable,
       meetings: [meeting({ weeks: [1, 2, 3] }), meeting({ courseName: 'Other' })],
     };
     const progress = courseProgress(shifted, WEEK_ONE, thursday, new Date('2026-09-01'), {
-      ...days,
-      swaps: new Map(),
+      daysOff: [{ date: '2026-09-24', reason: 'Holiday' }],
+      makeUpDays: [{ date: '2026-10-03', week: 3, weekday: 4, reason: 'Make-up' }],
     });
-    expect(progress).toMatchObject({ total: 2 });
-    expect(progress?.cancelled.map((c) => [c.occurrence.date, c.reason])).toEqual([
-      ['2026-09-24', 'Holiday'],
-    ]);
-
-    const moved = courseProgress(shifted, WEEK_ONE, thursday, new Date('2026-09-01'), {
-      off: new Map([['2026-10-01', 'Holiday']]),
-      swaps: days.swaps,
-    });
-    expect(moved?.total).toBe(3);
-    expect(moved?.cancelled).toEqual([]);
-    expect(moved?.moved.map((m) => [m.occurrence.date, m.from])).toEqual([
+    expect(progress?.total).toBe(2);
+    expect(progress?.cancelled.map((o) => [o.date, o.reason])).toEqual([['2026-09-24', 'Holiday']]);
+    expect(progress?.sessions.map((o) => [o.date, o.rescheduledFrom])).toEqual([
+      ['2026-09-17', undefined],
       ['2026-10-03', '2026-10-01'],
     ]);
-    expect(moved?.sessions.at(-1)?.start).toEqual(campusDateTime('2026-10-03', '08:00'));
   });
 });

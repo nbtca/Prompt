@@ -1,7 +1,6 @@
 import {
   campusDateTime,
   campusIsoDate,
-  createTimetableSchedule,
   type Timetable,
   type TimetableSchedule,
   type Weekday,
@@ -9,6 +8,7 @@ import {
 import { renderNextClassBanner, renderTodayTimeline } from './schedule-render.js';
 import { loadCurrentPointer, loadTimetableCache } from './schedule-store.js';
 import { sanitizeTimetable } from './timetable-sanitize.js';
+import { termSchedule } from './school-days.js';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const satisfies readonly Weekday[];
 const WEEK_MS = 7 * 86_400_000;
@@ -50,7 +50,7 @@ export function peekSchedule(): CachedSchedule | null {
 }
 
 function scheduleOf(cached: CachedSchedule): TimetableSchedule {
-  return createTimetableSchedule(cached.timetable, { weekOneMonday: cached.weekOneMonday });
+  return termSchedule(cached.timetable, cached.weekOneMonday);
 }
 
 export function nextClassLine(

@@ -1,4 +1,5 @@
-import { createTimetableSchedule, type Timetable } from '@nbtca/nbtcal/timetable';
+import type { Timetable } from '@nbtca/nbtcal/timetable';
+import { termSchedule } from './school-days.js';
 
 const EARLY_START = '08:30';
 const MINUTE_MS = 60_000;
@@ -38,7 +39,7 @@ export function termRecap(
 ): TermRecap | undefined {
   let occurrences;
   try {
-    occurrences = createTimetableSchedule(timetable, { weekOneMonday }).occurrences();
+    occurrences = termSchedule(timetable, weekOneMonday).occurrences();
   } catch {
     return undefined;
   }
