@@ -116,13 +116,16 @@ export function renderHeader(
   lineCount: ChromeLayout['headerLines'] = HEADER_LINES,
   contextPath?: readonly string[],
   glowing = false,
+  badge?: string,
 ): string[] {
   if (lineCount === 0) return [];
   const mark = brandMark('nbtca');
-  const brand =
+  const left =
     contextPath && contextPath.length > 0
       ? renderContextPath(contextPath, cols)
       : `${visualWidth(space.indent + mark) <= cols ? space.indent : ''}${mark}`;
+  const gap = badge === undefined ? -1 : bodyEdge(cols) - visualWidth(left) - visualWidth(badge);
+  const brand = badge !== undefined && gap >= 2 ? left + ' '.repeat(gap) + badge : left;
   const tabs = renderTabs(views, active, cols);
   const rule = renderRule(cols, glowing ? activeSpan(tabs) : undefined);
   if (lineCount === 1) return [tabs];

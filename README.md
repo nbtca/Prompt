@@ -79,6 +79,7 @@ terminal supports one.
 | `/`              | Search everything               |
 | `Ctrl+O`         | Back to where you searched from |
 | `?`              | Every key on the current page   |
+| `U`              | Updates and release notes       |
 | `q`              | Quit                            |
 
 ## Commands
@@ -147,6 +148,7 @@ tab. These environment variables override them:
 | `NBTCA_NO_MOTION=1`                    | Turn motion off.                                                       |
 | `NBTCA_ICON_MODE=unicode\|ascii\|auto` | Unicode symbols or plain ASCII.                                        |
 | `NBTCA_COLOR_MODE=on\|off\|auto`       | Force color on or off. `NO_COLOR` is also honored.                     |
+| `NBTCA_NO_UPDATE_CHECK=1`              | Never ask npm for a newer version. `CI` also turns the check off.      |
 
 Settings live in `$XDG_CONFIG_HOME/nbtca`, and caches in `$XDG_STATE_HOME/nbtca`.
 
@@ -156,7 +158,10 @@ Prompt never stores your password. It sends credentials only to the campus
 WebVPN and CAS login, and a saved campus session is readable only by you. Exam
 and grade records stay in memory and are never cached. To mark new grades,
 Prompt keeps a salted fingerprint of each course whose result it has seen, never
-the result itself, and logging out removes it. See [SECURITY.md](SECURITY.md).
+the result itself, and logging out removes it. Once a day the client asks the
+npm registry for the latest version number, and `U` reads the release notes
+from GitHub. Neither request carries anything about you. See
+[SECURITY.md](SECURITY.md).
 
 ## Contributing
 

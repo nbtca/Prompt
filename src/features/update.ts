@@ -35,7 +35,7 @@ export async function fetchLatestVersion(
   return { error: 'network' };
 }
 
-function isNewer(local: string, remote: string): boolean {
+export function isNewer(local: string, remote: string): boolean {
   const parse = (v: string) => v.split('.').map(Number);
   const l = parse(local);
   const r = parse(remote);
