@@ -1,15 +1,12 @@
 import path from 'node:path';
 import { eventsToICS } from '@nbtca/nbtcal';
-import {
-  createStudentExamCalendar,
-  studentExamsToIcs,
-  type StudentExamRecords,
-} from '@nbtca/nbtcal/academic';
-import { createNbtTimetableClient } from '@nbtca/nbtcal/timetable';
+import { createStudentExamCalendar, type StudentExamRecords } from '@nbtca/nbtcal/academic';
+import { createNbtTimetableClient, type AcademicTerm } from '@nbtca/nbtcal/timetable';
 import { AuthError } from '../auth/errors.js';
 import { createSessionStore } from '../auth/session-store.js';
 import { JWXT_ORIGIN } from '../config/campus.js';
 import {
+  displaySemesterLabel,
   resolveTerm,
   PromptCancelledError,
   safeMessage,
@@ -22,17 +19,34 @@ import { createStudentRecordsClient, type StudentRecordsKind } from './student-r
 import { renderStudentRecords } from './student-records-render.js';
 import { fmt, t } from '../i18n/index.js';
 
-/** Writes the exams that have a published time to an .ics file; returns how many were written and skipped. */
+export interface ExamExport {
+  written: number;
+  skipped: number;
+  message: string;
+}
+
+/** Writes the exams that have a published time to an .ics file, leaving any existing file alone when none do. */
 export function exportScheduledExams(
   records: StudentExamRecords,
   filePath: string,
-  calendarName: string,
-): { written: number; skipped: number } {
+  term: AcademicTerm,
+  shownFile = filePath,
+): ExamExport {
+  const trans = t().records;
   const { events, unscheduled } = createStudentExamCalendar(records);
-  if (events.length > 0) {
-    writePrivateIcs(filePath, eventsToICS(events, { calendarName, classification: 'PRIVATE' }));
-  }
-  return { written: events.length, skipped: unscheduled.length };
+  const written = events.length;
+  const skipped = unscheduled.length;
+  if (written === 0) return { written, skipped, message: trans.exportNone };
+  const calendarName = `${trans.exams} ${term.academicYearLabel} ${displaySemesterLabel(term)}`;
+  writePrivateIcs(filePath, eventsToICS(events, { calendarName, classification: 'PRIVATE' }));
+  return {
+    written,
+    skipped,
+    message:
+      skipped > 0
+        ? fmt(trans.exportedSome, { count: written, file: shownFile, skipped })
+        : fmt(trans.exported, { file: shownFile }),
+  };
 }
 
 export async function runStudentRecordsCommand(
@@ -66,9 +80,10 @@ export async function runStudentRecordsCommand(
           JWXT_ORIGIN,
         ).fetchRecords(kind, term);
         if (output !== undefined && records.kind === 'exams') {
-          writePrivateIcs(output, studentExamsToIcs(records));
-          stdout.write(`${fmt(t().records.exported, { file: path.resolve(output) })}\n`);
-          return 0;
+          const file = path.resolve(output);
+          const result = exportScheduledExams(records, file, term);
+          (result.written > 0 ? stdout : stderr).write(`${result.message}\n`);
+          return result.written > 0 ? 0 : 1;
         }
         stdout.write(
           options.flags.has('--json')

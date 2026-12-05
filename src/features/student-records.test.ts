@@ -6,7 +6,7 @@ import type * as TimetableModule from '@nbtca/nbtcal/timetable';
 import type { AcademicTerm } from '@nbtca/nbtcal/timetable';
 import type { PersistedNbtSession, SessionStore } from '../auth/session-store.js';
 import { runStudentRecordsCommand } from './student-records.js';
-import { t } from '../i18n/index.js';
+import { fmt, t } from '../i18n/index.js';
 
 const { restore, listTerms, transport, close, input } = vi.hoisted(() => ({
   restore: vi.fn(),
@@ -242,7 +242,45 @@ describe('exam calendar output', () => {
     }
   });
 
-  it('does not create or overwrite an export when an exam time is unpublished', async () => {
+  it('exports the scheduled exams and reports the unpublished ones', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nbtca-exam-export-'));
+    try {
+      const file = path.join(directory, 'exams.ics');
+      transport.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [
+              { xnm: '2026', xqm: '3', kcmc: 'Algorithms', kssj: '2026-12-10(09:00-11:00)' },
+              { xnm: '2026', xqm: '3', kcmc: 'Databases', kssj: '未放开不可查' },
+            ],
+            currentPage: 1,
+            totalPage: 1,
+            totalResult: 2,
+          }),
+        ),
+      );
+      const stdout = output();
+      expect(
+        await runStudentRecordsCommand('exams', {
+          flags: new Set([`--output=${file}`]),
+          isInteractive: false,
+          stdout,
+          stderr: output(),
+          store: store(),
+        }),
+      ).toBe(0);
+      const ics = fs.readFileSync(file, 'utf8');
+      expect(ics).toContain('Algorithms');
+      expect(ics).not.toContain('Databases');
+      expect(stdout.text()).toBe(
+        `${fmt(t().records.exportedSome, { count: 1, file, skipped: 1 })}\n`,
+      );
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves an existing export alone when no exam time is published', async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nbtca-exam-export-'));
     try {
       const file = path.join(directory, 'exams.ics');
@@ -257,7 +295,7 @@ describe('exam calendar output', () => {
           store: store(),
         }),
       ).toBe(1);
-      expect(stderr.text()).toContain(t().records.exportNeedsTime);
+      expect(stderr.text()).toBe(`${t().records.exportNone}\n`);
       expect(fs.readFileSync(file, 'utf8')).toBe('existing calendar');
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });

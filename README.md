@@ -132,8 +132,9 @@ Kitty, Windows Terminal, GNOME Terminal, and foot show one. Inside tmux, run
 Queries default to the current term. Use `--term` to pick another, or press `s`
 in the client. Exam times stay unavailable until the school publishes them.
 Grades keep the school's own numeric or text result, and Prompt does not
-calculate a GPA. `--output=exams.ics` writes a private calendar and fails before
-writing if any exam has no published time.
+calculate a GPA. `--output=exams.ics` writes a private calendar of the exams
+that have a published time and reports how many it skipped. It fails without
+touching the file when no exam has a time yet.
 
 ## Settings
 
