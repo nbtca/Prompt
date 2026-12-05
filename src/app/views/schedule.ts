@@ -2,7 +2,6 @@ import { startConfirmation } from '../../core/motion.js';
 import path from 'node:path';
 import {
   createNbtTimetableClient,
-  createTimetableSchedule,
   timetableToIcs,
   type AcademicTerm,
   type NbtTimetableClient,
@@ -64,6 +63,7 @@ import {
   peekSchoolCalendar,
 } from '../../features/calendar.js';
 import { createStudentRecordsClient } from '../../features/student-records-client.js';
+import { cachedSchoolDays, termSchedule } from '../../features/school-days.js';
 import {
   currentAcademicWindow,
   inferWeekOneMonday,
@@ -187,7 +187,7 @@ function returnToHub(): boolean {
   const backKey = state.key;
   const backWeekOne = state.weekOne;
   if (tt && backKey && backWeekOne) {
-    const schedule = createTimetableSchedule(tt, { weekOneMonday: backWeekOne });
+    const schedule = termSchedule(tt, backWeekOne);
     state = {
       mode: 'hub',
       key: backKey,
@@ -338,7 +338,7 @@ async function fetchAndShowHub(
       await client.fetchTerm(term, ctx.signal === undefined ? {} : { signal: ctx.signal }),
     );
     if (!isLifecycleActive(ctx, generation)) return;
-    const schedule = createTimetableSchedule(timetable, { weekOneMonday: weekOne });
+    const schedule = termSchedule(timetable, weekOne);
     saveTimetableCache(key, timetable);
     saveCurrentPointer(key, weekOne);
     state = {
@@ -466,15 +466,19 @@ async function openStudentRecords(
 let examsRequested: string | undefined;
 
 /** Fetches this term's exams once per term so the detail page can show a course's exam; failures stay silent. */
+/** Fetches the school calendar so days off and make-up days apply; the timetable shows meanwhile. */
+function refreshSchoolDays(ctx: AppContext): void {
+  const generation = lifecycleGeneration;
+  const before = peekSchoolCalendar();
+  void loadSchoolCalendarOrCache(ctx.signal)
+    .then(({ calendar }) => {
+      if (calendar !== before && isLifecycleActive(ctx, generation)) ctx.rerender();
+    })
+    .catch(() => undefined);
+}
+
 async function loadDetailExtras(ctx: AppContext): Promise<void> {
   const generation = lifecycleGeneration;
-  if (!peekSchoolCalendar()) {
-    void loadSchoolCalendarOrCache(ctx.signal)
-      .then(() => {
-        if (isLifecycleActive(ctx, generation)) ctx.rerender();
-      })
-      .catch(() => undefined);
-  }
   const term = state.term ?? state.timetable?.term;
   if (!session || !term || state.exams || examsRequested === termKey(term)) return;
   examsRequested = termKey(term);
@@ -536,7 +540,7 @@ export const scheduleView = {
     const ptr = loadCurrentPointer();
     const cached = readCachedTimetable(ptr ? loadTimetableCache(ptr.termKey) : null);
     if (ptr && cached) {
-      const schedule = createTimetableSchedule(cached, { weekOneMonday: ptr.weekOneMonday });
+      const schedule = termSchedule(cached, ptr.weekOneMonday);
       state = {
         mode: 'hub',
         key: ptr.termKey,
@@ -548,6 +552,7 @@ export const scheduleView = {
       state = { mode: 'loading' };
     }
     ctx.rerender();
+    refreshSchoolDays(ctx);
     await refreshFromNetwork(ctx, generation);
   },
 
@@ -829,11 +834,11 @@ export const scheduleView = {
         const hubWeekOne = state.weekOne;
         if (!tt || !hubKey || !hubWeekOne) return;
         {
-          const schedule = createTimetableSchedule(tt, { weekOneMonday: hubWeekOne });
+          const schedule = termSchedule(tt, hubWeekOne);
           const now = new Date();
           const cursor = state.gridCursor ?? todayGridCursor(schedule, tt.periods, now);
           const week = Math.max(1, schedule.weekAt(now));
-          const nav = handleGridKey(key, cursor, tt, week);
+          const nav = handleGridKey(key, cursor, tt, week, hubWeekOne);
           if (nav.kind === 'moveCursor') {
             state = { ...state, gridCursor: nav.cursor };
             return;
@@ -912,8 +917,10 @@ export const scheduleView = {
         }
         if (shortcut.key === 'e') {
           try {
+            const schoolDays = cachedSchoolDays(hubWeekOne);
             const ics = timetableToIcs(tt, {
               weekOneMonday: hubWeekOne,
+              ...(schoolDays ? { schoolDays } : {}),
               calendarName: `NBT ${state.term?.academicYearLabel ?? ''}`,
             });
             const out = `timetable-${hubKey}.ics`;
@@ -936,7 +943,7 @@ export const scheduleView = {
           returnToHub();
           return;
         }
-        const schedule = createTimetableSchedule(tt, { weekOneMonday: weekOne });
+        const schedule = termSchedule(tt, weekOne);
         const now = new Date();
         const cursor = state.gridCursor ?? todayGridCursor(schedule, tt.periods, now);
         const currentWeek = Math.max(1, schedule.weekAt(now));
@@ -961,7 +968,7 @@ export const scheduleView = {
           };
           return;
         }
-        const nav = handleGridKey(key, cursor, tt, week);
+        const nav = handleGridKey(key, cursor, tt, week, weekOne);
         if (nav.kind === 'moveCursor') {
           state = { ...state, gridCursor: nav.cursor };
           return;

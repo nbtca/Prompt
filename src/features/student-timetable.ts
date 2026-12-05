@@ -8,6 +8,7 @@ import {
   timetableToIcs,
   TimetableError,
   type AcademicTerm,
+  type SchoolDayAdjustments,
   type TimetableCalendarDay,
 } from '@nbtca/nbtcal/timetable';
 import { runSecretInput, runTextInput } from '../core/components/text-input.js';
@@ -24,6 +25,8 @@ import { sanitizeTerminalLine } from '../core/text.js';
 import { fmt, t } from '../i18n/index.js';
 import { sanitizeAcademicTerm, sanitizeTimetable } from './timetable-sanitize.js';
 import { JWXT_ORIGIN } from '../config/campus.js';
+import { loadSchoolCalendarOrCache } from './calendar.js';
+import { termSchoolDays } from './school-days.js';
 
 export { JWXT_ORIGIN };
 
@@ -328,6 +331,16 @@ function clientFor(session: AuthenticatedNbtSession) {
   return createNbtTimetableClient(session.timetableTransport, { baseUrl: JWXT_ORIGIN });
 }
 
+/** The term's days off and make-up days; the export keeps the weekly pattern when the school calendar is unavailable. */
+async function exportSchoolDays(weekOneMonday: string): Promise<SchoolDayAdjustments | undefined> {
+  try {
+    const { calendar } = await loadSchoolCalendarOrCache();
+    return termSchoolDays(calendar, weekOneMonday);
+  } catch {
+    return undefined;
+  }
+}
+
 async function resolveWeekOneMonday(
   explicitValue: string | undefined,
   hasAuthoritativeDates: boolean,
@@ -439,8 +452,13 @@ export async function runStudentTimetableCommand(
           isInteractive,
         );
         if (weekOneMonday !== undefined) assertWeekOne(weekOneMonday, timetable.calendarDays);
+        const termStart =
+          weekOneMonday ??
+          timetable.calendarDays.find((day) => day.week === 1 && day.weekday === 1)?.date;
+        const schoolDays = termStart ? await exportSchoolDays(termStart) : undefined;
         const ics = timetableToIcs(timetable, {
           ...(weekOneMonday === undefined ? {} : { weekOneMonday }),
+          ...(schoolDays ? { schoolDays } : {}),
           calendarName: fmt(trans.calendarName, {
             year: selected.academicYearLabel,
             semester: displaySemesterLabel(selected),

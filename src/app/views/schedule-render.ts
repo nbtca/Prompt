@@ -31,8 +31,7 @@ import type { AcademicWindow, OnBreak } from '@nbtca/nbtcal';
 import type { GridCursor } from './schedule-grid-cursor.js';
 import { renderRecapCard, type RecapCard } from './term-recap-render.js';
 import { courseProgress } from '../../features/course-progress.js';
-import { peekSchoolCalendar } from '../../features/calendar.js';
-import { schoolDays, type SchoolDays } from '../../features/school-days.js';
+import { cachedSchoolDays, termSchedule } from '../../features/school-days.js';
 import type { StudentExam } from '@nbtca/nbtcal/academic';
 import type { TermRecap } from '../../features/term-recap.js';
 import { getCapabilities } from '../../core/capabilities.js';
@@ -43,7 +42,7 @@ import {
   visualWidth,
   wrapAnsiWithIndent,
 } from '../../core/text.js';
-import { addLocalDays, isoDayDifference, parseLocalMonday } from '../../core/calendar-day.js';
+import { isoDayDifference } from '../../core/calendar-day.js';
 import { loadingLines } from '../../core/components/spinner.js';
 import { loadingStateLines } from '../../core/components/empty-state.js';
 import { offlineNotice } from '../chrome.js';
@@ -191,7 +190,7 @@ function hubPreGridLines(
   const trans = t();
   const tt = state.timetable;
   if (!tt || !state.weekOne) return null;
-  const schedule = createTimetableSchedule(tt, { weekOneMonday: state.weekOne });
+  const schedule = termSchedule(tt, state.weekOne);
   const week = schedule.weekAt(now);
   const lines: string[] = [];
   let next = null;
@@ -251,6 +250,7 @@ function fittingWeekGrid(
 
 function renderDayFallback(
   tt: Timetable,
+  weekOne: string | undefined,
   week: number,
   todayWd: Weekday,
   now: Date,
@@ -261,7 +261,7 @@ function renderDayFallback(
   return [
     renderDaySwitcher(selectedWd, todayWd, cols),
     ...renderDayTimeline(
-      createTimetableSchedule(tt).meetingsOnDay(week, selectedWd),
+      termSchedule(tt, weekOne).meetingsOnDay(week, selectedWd),
       tt.periods,
       now,
       { weekday: selectedWd, isToday: selectedWd === todayWd },
@@ -313,7 +313,7 @@ function renderHubWeek(
     }
   }
   return {
-    lines: [...fallbackLines, ...renderDayFallback(tt, week, todayWd, now, cols, cursor)],
+    lines: [...fallbackLines, ...renderDayFallback(tt, weekOne, week, todayWd, now, cols, cursor)],
     grid: false,
   };
 }
@@ -345,7 +345,7 @@ function renderWeekBody(
   if (dense && dense.length <= rows) return dense;
   return [
     ...hintLines(t().timetable.weekTooSmall, cols),
-    ...renderDayFallback(tt, week, todayWd, now, cols, cursor),
+    ...renderDayFallback(tt, weekOne, week, todayWd, now, cols, cursor),
   ];
 }
 
@@ -549,15 +549,6 @@ function renderPublicBody(
     : lines;
 }
 
-const TERM_SPAN_DAYS = 26 * 7;
-
-function termSchoolDays(weekOne: string): SchoolDays | undefined {
-  const calendar = peekSchoolCalendar();
-  if (!calendar) return undefined;
-  const start = parseLocalMonday(weekOne);
-  return schoolDays(calendar, start, addLocalDays(start, TERM_SPAN_DAYS));
-}
-
 /** The course's exam still to come, else its latest one; matched by course code, then by name. */
 export function examFor(
   exams: readonly StudentExam[] | undefined,
@@ -608,9 +599,7 @@ export function renderSchedule(
       return renderHubBody(state, now, bodyRows, cols);
     case 'week': {
       if (!state.timetable || !state.weekOne) return [hint(trans.timetable.genericError)];
-      const schedule = createTimetableSchedule(state.timetable, {
-        weekOneMonday: state.weekOne,
-      });
+      const schedule = termSchedule(state.timetable, state.weekOne);
       const currentWeek = Math.max(1, schedule.weekAt(now));
       return renderWeekBody(
         state.timetable,
@@ -629,7 +618,7 @@ export function renderSchedule(
       return renderTermDensity(
         state.timetable.meetings,
         state.weekOne,
-        createTimetableSchedule(state.timetable, { weekOneMonday: state.weekOne }).weekAt(now),
+        termSchedule(state.timetable, state.weekOne).weekAt(now),
         cols,
       ).split('\n');
     case 'termPicker': {
@@ -669,7 +658,7 @@ export function renderSchedule(
                   state.weekOne,
                   state.detailMeeting,
                   now,
-                  termSchoolDays(state.weekOne),
+                  cachedSchoolDays(state.weekOne),
                 )
               : undefined,
             examFor(state.exams, state.detailMeeting, now),

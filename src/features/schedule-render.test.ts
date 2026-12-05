@@ -829,7 +829,6 @@ describe('renderMeetingDetail', () => {
       next: second,
       sessions,
       cancelled: [],
-      moved: [],
       others: [other],
       termWeeks: 4,
       currentWeek: 2,
@@ -865,15 +864,14 @@ describe('renderMeetingDetail', () => {
       start: campusDateTime(date, '08:00'),
       end: campusDateTime(date, '09:40'),
     });
-    const moved = at(3, '2026-09-26');
+    const moved = { ...at(3, '2026-09-26'), rescheduledFrom: '2026-09-24' };
     const progress: CourseProgress = {
       now: campusDateTime('2026-09-01', '12:00'),
       held: 0,
       total: 2,
       next: at(1, '2026-09-10'),
       sessions: [at(1, '2026-09-10'), moved],
-      cancelled: [{ occurrence: at(2, '2026-09-17'), reason: 'Holiday' }],
-      moved: [{ occurrence: moved, from: '2026-09-24' }],
+      cancelled: [{ meeting, week: 2, date: '2026-09-17', reason: 'Holiday' }],
       others: [],
       termWeeks: 3,
       currentWeek: 0,

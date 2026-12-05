@@ -3,13 +3,15 @@ import type {
   TimetableMeeting,
   TimetableOccurrence,
   TimetablePeriod,
+  TimetableSchedule,
   TimetableUnresolvedItem,
   Weekday,
 } from '@nbtca/nbtcal/timetable';
-import { campusDateTime, campusIsoDate, createTimetableSchedule } from '@nbtca/nbtcal/timetable';
+import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
 import { countdownParts, isCountdownUrgent, type Countdown } from './calendar-query.js';
 import type { StudentExam } from '@nbtca/nbtcal/academic';
 import type { CourseProgress } from './course-progress.js';
+import { termSchedule } from './school-days.js';
 import { c, type, space, glyph, MAX_FRAME_COLS, bodyWidth } from '../core/theme.js';
 import { pickIcon } from '../core/icons.js';
 import { padEndV, truncate, visualWidth, wrapAnsiToVisualWidth } from '../core/text.js';
@@ -394,14 +396,19 @@ interface GridMetrics {
   totalIdealColW: number;
 }
 
+/** Each weekday's classes as they actually run, so a make-up day shows the classes it takes over. */
+function meetingsByDay(schedule: TimetableSchedule, week: number): TimetableMeeting[][] {
+  return WEEKDAY_KEYS.map((_, i) => schedule.meetingsOnDay(week, (i + 1) as Weekday));
+}
+
 function weekGridMetrics(
   timetable: Timetable,
   weekNumber: number,
   now: Date,
   weekOneMonday?: string,
 ): GridMetrics {
-  const schedule = createTimetableSchedule(timetable);
-  const week = schedule.meetingsInWeek(weekNumber);
+  const schedule = termSchedule(timetable, weekOneMonday);
+  const byDay = meetingsByDay(schedule, weekNumber);
   const dates = weekDates(weekOneMonday, weekNumber);
   const todayWd = todayInWeek(schedule.weekdayAt(now), dates, now);
   const rowHeadW =
@@ -413,8 +420,7 @@ function weekGridMetrics(
       (i + 1 === todayWd ? visualWidth(pickIcon('•', '*')) : 0),
   );
   const idealColWidths = WEEKDAY_KEYS.map((_, i) => {
-    const wd = i + 1;
-    const dayMeetings = week.filter((m) => m.weekday === wd);
+    const dayMeetings = byDay[i] ?? [];
     const nameW = dayMeetings.reduce((max, m) => Math.max(max, visualWidth(m.courseName)), 0);
     const locW = dayMeetings.reduce(
       (max, m) => Math.max(max, m.location ? visualWidth(m.location) : 0),
@@ -450,8 +456,8 @@ export function renderWeekGrid(
   cursor?: { weekday: number; period: number },
   weekOneMonday?: string,
 ): string {
-  const schedule = createTimetableSchedule(timetable);
-  const week = schedule.meetingsInWeek(weekNumber);
+  const schedule = termSchedule(timetable, weekOneMonday);
+  const byDay = meetingsByDay(schedule, weekNumber);
   const dates = weekDates(weekOneMonday, weekNumber);
   const todayWd = todayInWeek(schedule.weekdayAt(now), dates, now);
   const periods = timetable.periods;
@@ -478,9 +484,9 @@ export function renderWeekGrid(
   const totalW = rowHeadW + colWidths.reduce((a, b) => a + b, 0) + 6 * GRID_SEP_W;
 
   const startingAt = (wd: number, period: number) =>
-    week.find((m) => m.weekday === wd && m.startPeriod === period);
+    byDay[wd - 1]?.find((m) => m.startPeriod === period);
   const continuingAt = (wd: number, period: number) =>
-    week.find((m) => m.weekday === wd && m.startPeriod < period && period <= m.endPeriod);
+    byDay[wd - 1]?.find((m) => m.startPeriod < period && period <= m.endPeriod);
   const lines: string[] = [];
   const blankHead = padEndV('', rowHeadW);
 
@@ -556,7 +562,7 @@ export function renderWeekAgenda(
   oneLinePerDay = false,
   weekOneMonday?: string,
 ): string[] {
-  const schedule = createTimetableSchedule(timetable);
+  const schedule = termSchedule(timetable, weekOneMonday);
   const width = lineBudget(cols);
   const todayMark = pickIcon('•', '*');
   const dot = glyph.sep();
@@ -736,7 +742,7 @@ function weekStates(progress: CourseProgress): WeekState[] {
     if (sessions.length > 0) {
       return sessions.every((o) => o.end.getTime() <= at) ? 'held' : 'ahead';
     }
-    return progress.cancelled.some((o) => o.occurrence.week === week) ? 'off' : 'none';
+    return progress.cancelled.some((o) => o.week === week) ? 'off' : 'none';
   });
 }
 
@@ -963,19 +969,17 @@ export function renderMeetingDetail(
   if (progress && progress.cancelled.length > 0) {
     rows.push({
       label: trans.timetable.detailCancelled,
-      value: progress.cancelled.map(
-        ({ occurrence, reason }) => `${calendarDay(occurrence.date)} ${reason}`,
-      ),
+      value: progress.cancelled.map(({ date, reason }) => `${calendarDay(date)} ${reason}`),
     });
   }
-  if (progress && progress.moved.length > 0) {
+  const moved = (progress?.sessions ?? []).flatMap((session) =>
+    session.rescheduledFrom ? [{ date: session.date, from: session.rescheduledFrom }] : [],
+  );
+  if (moved.length > 0) {
     rows.push({
       label: trans.timetable.detailMoved,
-      value: progress.moved.map(({ occurrence, from }) =>
-        fmt(trans.timetable.detailMovedValue, {
-          date: calendarDay(occurrence.date),
-          from: calendarDay(from),
-        }),
+      value: moved.map(({ date, from }) =>
+        fmt(trans.timetable.detailMovedValue, { date: calendarDay(date), from: calendarDay(from) }),
       ),
     });
   }

@@ -1,22 +1,11 @@
 import {
-  campusDateTime,
   createTimetableSchedule,
+  type CancelledOccurrence,
+  type SchoolDayAdjustments,
   type Timetable,
   type TimetableMeeting,
   type TimetableOccurrence,
 } from '@nbtca/nbtcal/timetable';
-import type { SchoolDays } from './school-days.js';
-
-export interface CancelledSession {
-  occurrence: TimetableOccurrence;
-  reason: string;
-}
-
-export interface MovedSession {
-  occurrence: TimetableOccurrence;
-  /** The date the session would have been on without the make-up day. */
-  from: string;
-}
 
 export interface CourseProgress {
   now: Date;
@@ -26,8 +15,7 @@ export interface CourseProgress {
   next?: TimetableOccurrence;
   /** Every session of the course this term, after days off and make-up days. */
   sessions: TimetableOccurrence[];
-  cancelled: CancelledSession[];
-  moved: MovedSession[];
+  cancelled: CancelledOccurrence[];
   /** The course's other weekly slots, such as a second weekday or a make-up week. */
   others: TimetableMeeting[];
   termWeeks: number;
@@ -40,45 +28,23 @@ const sameSlot = (a: TimetableMeeting, b: TimetableMeeting): boolean =>
   a.startPeriod === b.startPeriod &&
   a.endPeriod === b.endPeriod;
 
-function moveTo(occurrence: TimetableOccurrence, date: string): TimetableOccurrence {
-  return {
-    ...occurrence,
-    date,
-    start: campusDateTime(date, occurrence.startTime),
-    end: campusDateTime(date, occurrence.endTime),
-  };
-}
-
 /** Where a course stands this term, counted over every slot it has; undefined when the timetable cannot be scheduled. */
 export function courseProgress(
   timetable: Timetable,
   weekOneMonday: string,
   meeting: TimetableMeeting,
   now: Date,
-  days?: SchoolDays,
+  schoolDays?: SchoolDayAdjustments,
 ): CourseProgress | undefined {
   try {
-    const schedule = createTimetableSchedule(timetable, { weekOneMonday });
+    const schedule = createTimetableSchedule(timetable, {
+      weekOneMonday,
+      ...(schoolDays ? { schoolDays } : {}),
+    });
     const at = now.getTime();
-    const moves = new Map(
-      [...(days?.swaps ?? [])].map(([date, slot]) => [`${slot.week}:${slot.weekday}`, date]),
-    );
-    const sessions: TimetableOccurrence[] = [];
-    const cancelled: CancelledSession[] = [];
-    const moved: MovedSession[] = [];
-    for (const original of schedule.occurrences()) {
-      if (original.meeting.courseName !== meeting.courseName) continue;
-      const target = moves.get(`${original.week}:${original.meeting.weekday}`);
-      const occurrence = target ? moveTo(original, target) : original;
-      const reason = days?.off.get(occurrence.date);
-      if (reason) {
-        cancelled.push({ occurrence, reason });
-        continue;
-      }
-      sessions.push(occurrence);
-      if (target) moved.push({ occurrence, from: original.date });
-    }
-    sessions.sort((a, b) => a.start.getTime() - b.start.getTime());
+    const ofCourse = <T extends { meeting: TimetableMeeting }>(items: T[]): T[] =>
+      items.filter((item) => item.meeting.courseName === meeting.courseName);
+    const sessions = ofCourse(schedule.occurrences());
     const live = sessions.find((o) => o.start.getTime() <= at && at < o.end.getTime());
     const next = sessions.find((o) => o.start.getTime() > at);
     return {
@@ -88,8 +54,7 @@ export function courseProgress(
       ...(live ? { live } : {}),
       ...(next ? { next } : {}),
       sessions,
-      cancelled,
-      moved,
+      cancelled: ofCourse(schedule.cancelled()),
       others: timetable.meetings.filter(
         (m) => m.courseName === meeting.courseName && !sameSlot(m, meeting),
       ),
