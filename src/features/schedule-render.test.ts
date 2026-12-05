@@ -890,8 +890,8 @@ describe('renderMeetingDetail', () => {
     };
     const out = stripAnsi(renderMeetingDetail(meeting, periods, 120, progress, exam));
     expect(out).toContain('[practice]');
-    expect(out).toContain('o x o');
-    expect(out).toContain('x day off');
+    expect(out).toContain('o x ~');
+    expect(out).toContain('~ moved   x day off');
     expect(out).toMatch(/Off\s+Sep 17 Thu Holiday/);
     expect(out).toMatch(/Moved\s+Sep 26 Sat for Sep 24 Thu/);
     expect(out).toMatch(

@@ -400,6 +400,7 @@ export interface Translations {
     detailLegendHeld: string;
     detailLegendNow: string;
     detailLegendAhead: string;
+    detailLegendMoved: string;
     detailLegendOff: string;
     detailCancelled: string;
     detailMoved: string;
