@@ -914,13 +914,16 @@ describe('renderMeetingDetail', () => {
         category: null,
         teachingMode: 'Bilingual',
         retake: true,
+        enrollment: 87,
+        teacherTitle: '讲师（高校）',
       },
     });
-    const out = stripAnsi(renderMeetingDetail(meeting, periods, 120));
+    const out = stripAnsi(renderMeetingDetail(meeting, periods, 160));
     expect(out).toContain('[retake]');
     expect(out).toMatch(
-      /Course\s+3 credits {2}- {2}48 hours \(讲课 16 \+ 上机 32\) {2}- {2}Exam {2}- {2}Major {2}- {2}Bilingual/,
+      /Course\s+3 credits {2}- {2}48 hours \(讲课 16 \+ 上机 32\) {2}- {2}Exam {2}- {2}Major {2}- {2}Bilingual {2}- {2}87 enrolled/,
     );
+    expect(out).toMatch(/Teacher\s+\S.* {2}- {2}讲师$/m);
     expect(stripAnsi(renderMeetingDetail(mk({}), periods))).not.toContain('Course');
   });
 

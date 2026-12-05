@@ -488,6 +488,7 @@
     "detailHours": "{hours} hours",
     "detailHoursSplit": " ({parts})",
     "detailNature": "{nature}",
+    "detailEnrollment": "{count} enrolled",
     "detailRetake": "retake",
     "detailWeeksValue": "weeks {weeks}",
     "teacherSeparator": ", ",
