@@ -38,6 +38,8 @@ import { BUSY_FRAME_MS } from '../core/components/spinner.js';
 import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
+import { UpdatePanel, animateBadge, updateBadge } from './update-panel.js';
+import { startUpdateCheck } from '../features/update-notice.js';
 
 const TAB_GLOW_MS = 240;
 // A load that finishes within this never shows its indicator, so fast pages do not flash.
@@ -70,6 +72,7 @@ export async function runApp(): Promise<void> {
   let focused = true;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
+  let updatePanel: UpdatePanel | undefined;
   let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
   let painted: { cols: number; lines: string[] } | undefined;
   let lastBody = { length: 0, height: 0 };
@@ -127,6 +130,7 @@ export async function runApp(): Promise<void> {
     navigate(id: ViewId, intent?: ViewIntent): void {
       helpOpen = false;
       search = undefined;
+      updatePanel = undefined;
       if (id === view) startReveal();
       switchTo(id);
       if (!intent) return;
@@ -161,6 +165,7 @@ export async function runApp(): Promise<void> {
       chrome.headerLines,
       active?.contextPath?.(),
       glowing,
+      welcome ? undefined : updateBadge(),
     );
     const activeTab = tabs.find((tab) => tab.id === view);
     const plan = planAmbient(view, active?.ambient?.(), resolveDecoration());
@@ -172,19 +177,26 @@ export async function runApp(): Promise<void> {
       ? welcome.render(cols, ctx.bodyRows)
       : search
         ? search.render(cols, ctx.bodyRows)
-        : helpOpen
+        : updatePanel
           ? layered(
               withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows),
-              renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols),
+              updatePanel.render(Math.min(cols, 72), ctx.bodyRows - 2),
               cols,
               ctx.bodyRows,
             )
-          : waiting
-            ? []
-            : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
+          : helpOpen
+            ? layered(
+                withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows),
+                renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols),
+                cols,
+                ctx.bodyRows,
+              )
+            : waiting
+              ? []
+              : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
     const bodyScroll =
-      search || helpOpen
-        ? search
+      search || helpOpen || updatePanel
+        ? search || updatePanel
           ? 0
           : scroll
         : active?.capturesInput?.()
@@ -203,12 +215,14 @@ export async function runApp(): Promise<void> {
         ? welcome.footerHint()
         : search
           ? captureFooterHint(cols)
-          : helpOpen
-            ? t().help.close
-            : active?.footerHint?.(tabs.length, cols, body.length > height),
+          : updatePanel
+            ? captureFooterHint(cols)
+            : helpOpen
+              ? t().help.close
+              : active?.footerHint?.(tabs.length, cols, body.length > height),
       chrome.footerLines,
       (helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined) ??
-        (welcome || search || helpOpen ? undefined : statusText(active?.status?.())),
+        (welcome || search || helpOpen || updatePanel ? undefined : statusText(active?.status?.())),
     );
     const frame = composeFrameLines(header, body, footer, rows, terminalCols, bodyScroll);
     const lines = revealing(frame, header.length, Math.max(header.length, rows - footer.length));
@@ -313,6 +327,10 @@ export async function runApp(): Promise<void> {
       handleSearchKey(key);
       return;
     }
+    if (updatePanel) {
+      handleUpdateKey(updatePanel, key);
+      return;
+    }
     const active = nativeViews[view];
     if (active?.capturesInput?.() && key !== '\x1b') {
       handleViewKey(active, key);
@@ -329,6 +347,13 @@ export async function runApp(): Promise<void> {
     }
     if (key === '/' && !active?.claimsKey?.(key)) {
       openSearch();
+      return;
+    }
+    if (key === 'U' && !active?.claimsKey?.(key)) {
+      helpOpen = false;
+      updatePanel = new UpdatePanel(render);
+      startReveal();
+      render();
       return;
     }
     if (key === '?' || (helpOpen && key === '\x1b')) {
@@ -437,6 +462,19 @@ export async function runApp(): Promise<void> {
     if (typing && !search.typing) startReveal();
     // j/k type letters into the query but move through the results.
     setVimKeysActive(!search.typing);
+    render();
+  }
+
+  function handleUpdateKey(panel: UpdatePanel, key: string): void {
+    const result = panel.handleKey(key);
+    if (result === 'close') {
+      updatePanel = undefined;
+      startReveal();
+    }
+    if (result === 'install') {
+      void runClassic(() => panel.install());
+      return;
+    }
     render();
   }
 
@@ -631,6 +669,13 @@ export async function runApp(): Promise<void> {
     loadView('home');
     render();
     scheduleClock();
+    void startUpdateCheck(
+      () => {
+        animateBadge();
+        render();
+      },
+      { signal: lifecycle.signal },
+    ).catch(() => undefined);
     await done;
   } finally {
     quit();
