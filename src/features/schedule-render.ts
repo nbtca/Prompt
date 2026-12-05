@@ -881,6 +881,35 @@ interface DetailRow {
 
 const PROGRESS_BAR_CELLS = 16;
 
+/** "3 学分 · 48 学时（讲课 16 + 上机 32）· 考试 · 专业 · 双语教学", leaving out what the timetable lacks. */
+function courseFacts(meeting: TimetableMeeting): string[] {
+  const details = meeting.details;
+  if (!details) return [];
+  const trans = t().timetable;
+  const number = (value: number) => String(Number(value.toFixed(1)));
+  const split =
+    details.hours.length > 1
+      ? fmt(trans.detailHoursSplit, {
+          parts: details.hours
+            .map(({ label, hours }) => `${label.replace(/学时$/u, '')} ${number(hours)}`)
+            .join(' + '),
+        })
+      : '';
+  return [
+    ...(details.credits === null
+      ? []
+      : [fmt(trans.detailCredits, { credits: number(details.credits) })]),
+    ...(details.totalHours === null
+      ? []
+      : [`${fmt(trans.detailHours, { hours: number(details.totalHours) })}${split}`]),
+    ...[
+      details.assessment,
+      details.nature && fmt(trans.detailNature, { nature: details.nature }),
+      details.teachingMode,
+    ].filter((part): part is string => Boolean(part)),
+  ];
+}
+
 export function renderMeetingDetail(
   meeting: TimetableMeeting,
   periods: readonly TimetablePeriod[],
@@ -903,6 +932,8 @@ export function renderMeetingDetail(
   ];
   if (meeting.location)
     rows.push({ label: trans.timetable.detailLocation, value: meeting.location });
+  const facts = courseFacts(meeting);
+  if (facts.length > 0) rows.push({ label: trans.timetable.detailCourse, value: facts });
   if (meeting.teacherNames.length > 0) {
     rows.push({
       label: trans.timetable.detailTeacher,
@@ -973,7 +1004,11 @@ export function renderMeetingDetail(
       : meeting.kind === 'practice'
         ? trans.timetable.detailKindPractice
         : trans.timetable.detailKindOther;
-  const badge = kind ? `  ${c.accent(`[${kind}]`)}` : '';
+  const badges = [
+    ...(kind ? [c.accent(`[${kind}]`)] : []),
+    ...(meeting.details?.retake ? [c.warn(`[${trans.timetable.detailRetake}]`)] : []),
+  ];
+  const badge = badges.length > 0 ? `  ${badges.join(' ')}` : '';
   const title = wrapAnsiToVisualWidth(
     `${type.heading(meeting.courseName)}${badge}`,
     contentWidth,

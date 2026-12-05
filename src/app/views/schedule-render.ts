@@ -558,12 +558,22 @@ function termSchoolDays(weekOne: string): SchoolDays | undefined {
   return schoolDays(calendar, start, addLocalDays(start, TERM_SPAN_DAYS));
 }
 
-function examFor(
+/** The course's exam still to come, else its latest one; matched by course code, then by name. */
+export function examFor(
   exams: readonly StudentExam[] | undefined,
-  courseName: string,
+  meeting: TimetableMeeting,
+  now: Date,
 ): StudentExam | undefined {
-  const matches = exams?.filter((exam) => exam.courseName === courseName) ?? [];
-  return matches.find((exam) => exam.start) ?? matches[0];
+  const code = meeting.details?.courseCode;
+  const name = meeting.courseName.trim();
+  const matches = (exams ?? []).filter((exam) =>
+    code && exam.courseCode ? exam.courseCode === code : exam.courseName.trim() === name,
+  );
+  return (
+    matches.find((exam) => !exam.end || exam.end > now) ??
+    matches.filter((exam) => exam.start).at(-1) ??
+    matches[0]
+  );
 }
 
 export function renderSchedule(
@@ -662,7 +672,7 @@ export function renderSchedule(
                   termSchoolDays(state.weekOne),
                 )
               : undefined,
-            examFor(state.exams, state.detailMeeting.courseName),
+            examFor(state.exams, state.detailMeeting, now),
           ).split('\n')
         : [hint(trans.timetable.genericError)];
     case 'error':

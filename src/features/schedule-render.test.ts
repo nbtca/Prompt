@@ -901,6 +901,31 @@ describe('renderMeetingDetail', () => {
     );
   });
 
+  it('lists course facts from the timetable and badges a retake', () => {
+    const meeting = mk({
+      details: {
+        courseCode: '20134268',
+        credits: 3,
+        totalHours: 48,
+        hours: [
+          { label: '讲课学时', hours: 16 },
+          { label: '上机学时', hours: 32 },
+        ],
+        assessment: 'Exam',
+        nature: 'Major',
+        category: null,
+        teachingMode: 'Bilingual',
+        retake: true,
+      },
+    });
+    const out = stripAnsi(renderMeetingDetail(meeting, periods, 120));
+    expect(out).toContain('[retake]');
+    expect(out).toMatch(
+      /Course\s+3 credits {2}- {2}48 hours \(讲课 16 \+ 上机 32\) {2}- {2}Exam {2}- {2}Major {2}- {2}Bilingual/,
+    );
+    expect(stripAnsi(renderMeetingDetail(mk({}), periods))).not.toContain('Course');
+  });
+
   it('never collapses into one array entry when split on newlines', () => {
     const out = renderMeetingDetail(mk({}), periods);
     expect(out.split('\n').length).toBeGreaterThan(1);

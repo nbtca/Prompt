@@ -407,6 +407,12 @@ export interface Translations {
     detailExam: string;
     detailKindPractice: string;
     detailKindOther: string;
+    detailCourse: string;
+    detailCredits: string;
+    detailHours: string;
+    detailHoursSplit: string;
+    detailNature: string;
+    detailRetake: string;
     detailWeeksValue: string;
     untimedNote: string;
     weekNext: string;
