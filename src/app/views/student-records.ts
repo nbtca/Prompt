@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { AcademicTerm, AuthenticatedTransport } from '@nbtca/nbtcal/timetable';
 import type { StudentRecordsKind, StudentRecords } from '@nbtca/nbtcal/academic';
 import { JWXT_ORIGIN } from '../../config/campus.js';
@@ -10,7 +11,7 @@ import {
   displaySemesterLabel,
 } from '../../features/student-timetable.js';
 import { createStudentRecordsClient } from '../../features/student-records-client.js';
-import { t } from '../../i18n/index.js';
+import { fmt, t } from '../../i18n/index.js';
 import { ListField, computeMaxVisible, renderListFieldWithContext } from '../fields/list-field.js';
 import { END_KEYS, HOME_KEYS } from '../../core/components/menu.js';
 import { TextField } from '../fields/text-field.js';
@@ -23,7 +24,9 @@ import {
 import type { AppContext } from '../view.js';
 import { markGradeSeen, sealedGrades } from '../../features/grade-seen.js';
 import { termKey } from '../../features/schedule-store.js';
+import { exportScheduledExams } from '../../features/student-records.js';
 import { getCapabilities } from '../../core/capabilities.js';
+import { confirmation, startConfirmation } from '../../core/motion.js';
 
 const REVEAL_MS = 900;
 const REVEAL_FRAME_MS = 60;
@@ -44,6 +47,8 @@ export class StudentRecordsPanel {
   private readonly results = new Map<StudentRecordsKind, StudentRecords>();
   private sealed = new Set<number>();
   private reveal: { index: number; at: number } | undefined;
+  private notice: string | undefined;
+  private noticeAt = 0;
 
   constructor(
     public kind: StudentRecordsKind,
@@ -215,6 +220,9 @@ export class StudentRecordsPanel {
                   ? trans.records.upcomingFilter
                   : trans.records.attentionFilter,
             },
+            ...(this.kind === 'exams' && this.data
+              ? [{ key: 'e', label: trans.records.exportAction }]
+              : []),
           ]
         : []),
       { key: 's', label: trans.records.switchTerm },
@@ -268,7 +276,31 @@ export class StudentRecordsPanel {
       new Date(),
     );
     this.pageSize = rendered.pageSize;
-    return rendered.lines;
+    if (!this.notice) return rendered.lines;
+    return [
+      ...rendered.lines,
+      '',
+      ...wrapAnsiWithIndent(confirmation(this.notice, this.noticeAt), ctx.size.cols, space.indent),
+    ];
+  }
+
+  private exportExams(data: Extract<StudentRecords, { kind: 'exams' }>): string {
+    const trans = t().records;
+    const name = `exams-${this.termKey()}.ics`;
+    const file = path.resolve(name);
+    try {
+      const { written, skipped } = exportScheduledExams(
+        data,
+        file,
+        `${trans.exams} ${this.term.academicYearLabel} ${displaySemesterLabel(this.term)}`,
+      );
+      if (written === 0) return trans.exportNone;
+      return skipped > 0
+        ? fmt(trans.exportedSome, { count: written, file: name, skipped })
+        : fmt(trans.exported, { file: name });
+    } catch (error) {
+      return safeMessage(error);
+    }
   }
 
   private indices(): number[] {
@@ -276,6 +308,7 @@ export class StudentRecordsPanel {
   }
 
   handleKey(key: string, ctx: AppContext): void {
+    this.notice = undefined;
     if (this.searchField) {
       const result = this.searchField.handleKey(key);
       this.query = this.searchField.currentValue;
@@ -359,6 +392,11 @@ export class StudentRecordsPanel {
     if (key === 'f') {
       this.attention = !this.attention;
       this.selected = 0;
+      return;
+    }
+    if (key === 'e' && this.data?.kind === 'exams') {
+      this.notice = this.exportExams(this.data);
+      this.noticeAt = startConfirmation();
       return;
     }
     const count = this.indices().length;

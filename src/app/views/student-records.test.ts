@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AcademicTerm, AuthenticatedTransport } from '@nbtca/nbtcal/timetable';
@@ -85,6 +85,80 @@ describe('student records panel', () => {
     );
     expect(panel.render(context).join('\n')).toContain('2025-2026');
     expect(panel.capturesPageKeys()).toBe(true);
+  });
+
+  it('exports the exams that have a published time and names the rest', async () => {
+    const transport = vi.fn<AuthenticatedTransport>(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                xnm: '2026',
+                xqm: '3',
+                kcmc: 'Algorithms',
+                kch: 'A1',
+                kssj: '2027-01-15(09:00-11:00)',
+                cdmc: 'A101',
+              },
+              { xnm: '2026', xqm: '3', kcmc: 'Networks', kch: 'N1', kssj: '未放开不可查' },
+            ],
+            currentPage: 1,
+            totalPage: 1,
+            totalResult: 2,
+          }),
+        ),
+      ),
+    );
+    const cwd = process.cwd();
+    const dir = mkdtempSync(join(tmpdir(), 'records-export-'));
+    process.chdir(dir);
+    try {
+      const panel = new StudentRecordsPanel('exams', term, terms, transport, () => true, vi.fn());
+      const context = ctx();
+      await panel.load(context);
+      expect(panel.shortcuts().map((s) => s.key)).toContain('e');
+      panel.handleKey('e', context);
+      const file = join(dir, 'exams-2026-3.ics');
+      expect(stripAnsi(panel.render(context).join(' '))).toContain('Exported 1 exams to');
+      const ics = readFileSync(file, 'utf8');
+      expect(ics).toContain('SUMMARY:考试：Algorithms');
+      expect(ics).not.toContain('Networks');
+      panel.handleKey('\x1b[B', context);
+      expect(stripAnsi(panel.render(context).join(' '))).not.toContain('Exported');
+    } finally {
+      process.chdir(cwd);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not write a file when no exam has a published time', async () => {
+    const transport = vi.fn<AuthenticatedTransport>(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            items: [{ xnm: '2026', xqm: '3', kcmc: 'Networks', kssj: '未放开不可查' }],
+            currentPage: 1,
+            totalPage: 1,
+            totalResult: 1,
+          }),
+        ),
+      ),
+    );
+    const cwd = process.cwd();
+    const dir = mkdtempSync(join(tmpdir(), 'records-export-'));
+    process.chdir(dir);
+    try {
+      const panel = new StudentRecordsPanel('exams', term, terms, transport, () => true, vi.fn());
+      const context = ctx();
+      await panel.load(context);
+      panel.handleKey('e', context);
+      expect(stripAnsi(panel.render(context).join(' '))).toContain(t().records.exportNone);
+      expect(existsSync(join(dir, 'exams-2026-3.ics'))).toBe(false);
+    } finally {
+      process.chdir(cwd);
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('keeps course selection, live search and detail navigation in the page', async () => {

@@ -1,5 +1,10 @@
 import path from 'node:path';
-import { studentExamsToIcs } from '@nbtca/nbtcal/academic';
+import { eventsToICS } from '@nbtca/nbtcal';
+import {
+  createStudentExamCalendar,
+  studentExamsToIcs,
+  type StudentExamRecords,
+} from '@nbtca/nbtcal/academic';
 import { createNbtTimetableClient } from '@nbtca/nbtcal/timetable';
 import { AuthError } from '../auth/errors.js';
 import { createSessionStore } from '../auth/session-store.js';
@@ -16,6 +21,19 @@ import { sanitizeAcademicTerm } from './timetable-sanitize.js';
 import { createStudentRecordsClient, type StudentRecordsKind } from './student-records-client.js';
 import { renderStudentRecords } from './student-records-render.js';
 import { fmt, t } from '../i18n/index.js';
+
+/** Writes the exams that have a published time to an .ics file; returns how many were written and skipped. */
+export function exportScheduledExams(
+  records: StudentExamRecords,
+  filePath: string,
+  calendarName: string,
+): { written: number; skipped: number } {
+  const { events, unscheduled } = createStudentExamCalendar(records);
+  if (events.length > 0) {
+    writePrivateIcs(filePath, eventsToICS(events, { calendarName, classification: 'PRIVATE' }));
+  }
+  return { written: events.length, skipped: unscheduled.length };
+}
 
 export async function runStudentRecordsCommand(
   kind: StudentRecordsKind,
