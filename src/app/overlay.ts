@@ -8,7 +8,8 @@ const SIDE = 2;
 /**
  * Floats a panel over the page it was opened from: the page stays in place but sinks toward the
  * background, and the panel sits on a raised surface a quarter of the way down. Without truecolor, or when
- * the panel would not fit, the panel replaces the page as before.
+ * the panel would not fit, the panel replaces the page as before. Pass the page without its ambient
+ * picture: sinking strips the colours its blocks are drawn with and leaves grey slabs.
  */
 export function layered(
   page: readonly string[],

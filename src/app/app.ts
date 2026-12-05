@@ -179,14 +179,14 @@ export async function runApp(): Promise<void> {
         ? search.render(cols, ctx.bodyRows)
         : updatePanel
           ? layered(
-              withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows),
+              active?.render(ctx) ?? [],
               updatePanel.render(Math.min(cols, 72), ctx.bodyRows - 2),
               cols,
               ctx.bodyRows,
             )
           : helpOpen
             ? layered(
-                withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows),
+                active?.render(ctx) ?? [],
                 renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols),
                 cols,
                 ctx.bodyRows,

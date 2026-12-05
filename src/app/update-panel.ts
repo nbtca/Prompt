@@ -57,7 +57,7 @@ type Outcome = { kind: 'installed' } | { kind: 'failed'; code: number } | { kind
 export type PanelResult = 'close' | 'install' | undefined;
 
 export class UpdatePanel {
-  private readonly openedAt = Date.now();
+  private trackAt = Date.now();
   private readonly notice: UpdateNotice;
   private field: ListField;
   private outcome: Outcome | undefined;
@@ -74,6 +74,8 @@ export class UpdatePanel {
     if (!peekReleases()) {
       void loadReleases(fetcher).then((releases) => {
         if (!releases) this.notesFailed = true;
+        this.trackAt = Date.now();
+        animateFor(TRACK_GROW_MS);
         this.rerender();
       });
     }
@@ -204,7 +206,7 @@ export class UpdatePanel {
       const arrow = `v${from} ${pickIcon('→', '->')} v${target}`;
       return [`${space.indent}${type.hint(arrow)}`, ...metaLine];
     }
-    const grown = easeOut(this.openedAt, TRACK_GROW_MS, now);
+    const grown = easeOut(this.trackAt, TRACK_GROW_MS, now);
     const cells = Array.from(plain);
     const shown = Math.round(cells.length * grown);
     const line =
