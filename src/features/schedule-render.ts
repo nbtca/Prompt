@@ -919,6 +919,7 @@ function courseFacts(meeting: TimetableMeeting): string[] {
       details.assessment,
       details.nature && fmt(trans.detailNature, { nature: details.nature }),
       details.teachingMode,
+      details.enrollment && fmt(trans.detailEnrollment, { count: details.enrollment }),
     ].filter((part): part is string => Boolean(part)),
   ];
 }
@@ -950,7 +951,12 @@ export function renderMeetingDetail(
   if (meeting.teacherNames.length > 0) {
     rows.push({
       label: trans.timetable.detailTeacher,
-      value: meeting.teacherNames.join(trans.timetable.teacherSeparator),
+      value: [
+        meeting.teacherNames.join(trans.timetable.teacherSeparator),
+        meeting.details?.teacherTitle?.replace(/[（(]高校[)）]/gu, ''),
+      ]
+        .filter(Boolean)
+        .join(dot),
     });
   }
   if (progress && progress.total > 0) {

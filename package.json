@@ -48,7 +48,7 @@
   ],
   "dependencies": {
     "@nbtca/docs": "^0.3.5",
-    "@nbtca/nbtcal": "^0.4.7",
+    "@nbtca/nbtcal": "^0.4.8",
     "chalk": "^5.6.2",
     "marked": "^15.0.12"
   },

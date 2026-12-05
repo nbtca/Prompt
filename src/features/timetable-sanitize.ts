@@ -39,6 +39,9 @@ function sanitizeDetails(details: CourseDetails | undefined): { details?: Course
       nature: line(details.nature),
       category: line(details.category),
       teachingMode: line(details.teachingMode),
+      ...(details.teacherTitle === undefined
+        ? {}
+        : { teacherTitle: sanitizeTerminalLine(details.teacherTitle) }),
     },
   };
 }

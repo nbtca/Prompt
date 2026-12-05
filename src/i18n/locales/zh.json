@@ -488,6 +488,7 @@
     "detailHours": "{hours} 学时",
     "detailHoursSplit": "（{parts}）",
     "detailNature": "{nature}课",
+    "detailEnrollment": "{count} 人选课",
     "detailRetake": "重修",
     "detailWeeksValue": "第 {weeks} 周",
     "teacherSeparator": "、",

@@ -413,6 +413,7 @@ export interface Translations {
     detailHours: string;
     detailHoursSplit: string;
     detailNature: string;
+    detailEnrollment: string;
     detailRetake: string;
     detailWeeksValue: string;
     untimedNote: string;
