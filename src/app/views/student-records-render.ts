@@ -384,15 +384,16 @@ export function renderStudentRecordsPanel(
     );
   }
   const count = indices.length ? `${selected + 1}/${indices.length}` : '';
+  const exportable = state.data?.kind === 'exams';
   const actions =
     (state.searching
       ? [trans.searchFooter, 'Enter · Esc']
       : state.pending
         ? ['←→ · x']
         : [
-            `s ${trans.termAction} · / ${trans.searchAction} · f ${state.attention ? trans.allRecords : trans.filterAction} · r ${trans.refresh} · x ${t().timetable.hubLogout}`,
-            's · / · f · r · x',
-            's / f r x',
+            `s ${trans.termAction} · / ${trans.searchAction} · f ${state.attention ? trans.allRecords : trans.filterAction}${exportable ? ` · e ${trans.exportShort}` : ''} · r ${trans.refresh} · x ${t().timetable.hubLogout}`,
+            `s · / · f${exportable ? ' · e' : ''} · r · x`,
+            `s / f${exportable ? ' e' : ''} r x`,
           ]
     ).find((value) => visualWidth(value) + visualWidth(count) + 2 <= width) ?? '';
   lines.push(type.hint(pair(actions, count, width)));
