@@ -3,6 +3,8 @@ import { padEndV, visualWidth, wrapAnsiWithIndent } from '../text.js';
 import { magnifier, moonSky, orbit, signalLost } from '../../art/motifs.js';
 import { pictureBeside } from './picture.js';
 import { loadingLines } from './spinner.js';
+import { shimmer } from '../shimmer.js';
+import { getCapabilities } from '../capabilities.js';
 
 const ART = {
   calendar: [' .-.-. ', ' |   | ', " '---' "],
@@ -27,10 +29,16 @@ export function emptyStateLines(
   return beside([...art], label, cols, true) ?? text;
 }
 
-function beside(art: string[], label: string, cols: number, subtle: boolean): string[] | undefined {
+function beside(
+  art: string[],
+  label: string,
+  cols: number,
+  subtle: boolean,
+  style: (value: string) => string = type.hint,
+): string[] | undefined {
   const artWidth = Math.max(...art.map(visualWidth));
   const message = wrapAnsiWithIndent(
-    type.hint(label),
+    style(label),
     cols - visualWidth(space.indent) - artWidth - 2,
     '',
   );
@@ -56,7 +64,8 @@ export function loadingStateLines(
 ): string[] {
   const picture = orbit(at);
   if (cols < MIN_PICTURE_COLS || rows < picture.length) return loadingLines(label, cols, at);
-  return beside(picture, label, cols, false) ?? loadingLines(label, cols, at);
+  const text = getCapabilities().reducedMotion ? type.hint : (value: string) => shimmer(value, at);
+  return beside(picture, label, cols, false, text) ?? loadingLines(label, cols, at);
 }
 
 /**

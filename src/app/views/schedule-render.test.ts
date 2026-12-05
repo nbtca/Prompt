@@ -1,13 +1,19 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import chalk from 'chalk';
-import { renderSchedule, hubShortcuts, type ScheduleViewState } from './schedule-render.js';
+import {
+  examFor,
+  renderSchedule,
+  hubShortcuts,
+  type ScheduleViewState,
+} from './schedule-render.js';
 import { ListField } from '../fields/list-field.js';
 import { TextField } from '../fields/text-field.js';
 import { setLanguage, t } from '../../i18n/index.js';
 import { resetIconCache } from '../../core/icons.js';
 import { campusDateTime } from '@nbtca/nbtcal/timetable';
 import { stripAnsi, visualWidth } from '../../core/text.js';
-import type { Timetable } from '@nbtca/nbtcal/timetable';
+import type { CourseDetails, Timetable, TimetableMeeting } from '@nbtca/nbtcal/timetable';
+import type { StudentExam } from '@nbtca/nbtcal/academic';
 import type { Event } from '../../features/calendar.js';
 
 beforeAll(() => {
@@ -1216,5 +1222,66 @@ describe('termProgress', () => {
     expect(term?.weeks).toBe(15);
     expect(termProgress(null)).toBeUndefined();
     expect(termProgress({ status: 'onBreak', breakTitle: 'Winter' })).toBeUndefined();
+  });
+});
+
+describe('examFor', () => {
+  const detailsFixture: CourseDetails = {
+    courseCode: null,
+    credits: null,
+    totalHours: null,
+    hours: [],
+    assessment: null,
+    nature: null,
+    category: null,
+    teachingMode: null,
+    retake: false,
+  };
+  const exam = (o: Partial<StudentExam>): StudentExam => ({
+    courseCode: null,
+    courseName: 'Accounting',
+    examName: null,
+    timeText: null,
+    start: null,
+    end: null,
+    location: null,
+    campus: null,
+    seat: null,
+    assessment: null,
+    ...o,
+  });
+  const base: TimetableMeeting = {
+    sourceId: null,
+    courseName: 'Accounting II ',
+    teacherNames: [],
+    location: null,
+    weekday: 1,
+    startPeriod: 1,
+    endPeriod: 2,
+    weeks: [1],
+    kind: 'regular',
+  };
+  const now = new Date('2026-12-05T00:00:00Z');
+
+  it('matches by course code when both sides have one, ignoring a different name', () => {
+    const coded = { ...base, details: { ...detailsFixture, courseCode: '201' } };
+    const midterm = exam({
+      courseCode: '201',
+      start: new Date('2026-11-01T01:00:00Z'),
+      end: new Date('2026-11-01T03:00:00Z'),
+    });
+    const final = exam({
+      courseCode: '201',
+      start: new Date('2027-01-15T01:00:00Z'),
+      end: new Date('2027-01-15T03:00:00Z'),
+    });
+    expect(examFor([midterm, final, exam({ courseCode: '999' })], coded, now)).toBe(final);
+    expect(examFor([midterm], coded, now)).toBe(midterm);
+  });
+
+  it('falls back to the trimmed course name', () => {
+    const named = exam({ courseName: 'Accounting II' });
+    expect(examFor([exam({}), named], base, now)).toBe(named);
+    expect(examFor(undefined, base, now)).toBeUndefined();
   });
 });

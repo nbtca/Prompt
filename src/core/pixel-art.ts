@@ -3,6 +3,7 @@ import { GLYPHS, GLYPH_COLS, GLYPH_ROWS } from '../art/glyphs.js';
 import { getCapabilities } from './capabilities.js';
 import { loadPreferences } from '../config/preferences.js';
 import { renderFine } from './pixel-art-fine.js';
+import { isLight, readable, terminalColors } from './palette.js';
 
 export interface Bitmap {
   /** Maps a row character to a #rrggbb colour; a space is transparent. */
@@ -19,7 +20,8 @@ export type PictureMode = 'fine' | 'color' | 'tone';
 
 const DEFAULT_DENSITY = { x: 1, y: 2 } as const;
 const SAMPLES = GLYPH_COLS * GLYPH_ROWS;
-// Terminals are mostly dark; transparent pixels count as this colour when a cell is only partly covered.
+// Transparent pixels count as this colour when a cell is only partly covered. Density always follows
+// brightness, so a night scene stays sparse ink even on a light terminal; only the ink colour adapts.
 const BACKDROP = [20, 22, 28] as const;
 // Weight of matching a cell's average brightness against matching its shape.
 const TONE_WEIGHT = 8;
@@ -203,6 +205,13 @@ function pickGlyph(cell: Cell, gamma: number, carry: number): Pick | undefined {
   return best && { glyph: best, error: mean - best.ink / SAMPLES };
 }
 
+/** Ink on a dark background: lifted toward full brightness so thin strokes still read. */
+function brightened(ink: Rgb): Rgb {
+  const peak = Math.max(1, ...ink);
+  const level = 0.4 + 0.6 * Math.pow(luma(...ink), 0.6);
+  return ink.map((value) => clamp((value / peak) * 255 * level)) as Rgb;
+}
+
 interface Drawn {
   text: string;
   error: number;
@@ -232,11 +241,11 @@ function colorCell(cell: Cell, gamma: number, carry: number): Drawn {
       ink[channel] = (ink[channel] ?? 0) + (weight * (pixel[channel] ?? 0)) / glyph.ink;
     }
   }
-  const peak = Math.max(1, ...ink);
-  const level = 0.4 + 0.6 * Math.pow(luma(...ink), 0.6);
-  const fg = ink.map((value) => clamp((value / peak) * 255 * level));
-  const text = chalk.rgb(fg[0] ?? 0, fg[1] ?? 0, fg[2] ?? 0);
-  if (chalk.level < 3) return { text: text(glyph.char), error };
+  const paper = terminalColors()?.bg;
+  const light = paper !== undefined && isLight(paper);
+  const fg = light ? readable(brightened(ink), paper, 3) : brightened(ink);
+  const text = chalk.rgb(...fg);
+  if (chalk.level < 3 || light) return { text: text(glyph.char), error };
   const bg = mean.map((value) => clamp(value * TINT));
   return { text: text.bgRgb(bg[0] ?? 0, bg[1] ?? 0, bg[2] ?? 0)(glyph.char), error };
 }

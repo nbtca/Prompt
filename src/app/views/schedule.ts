@@ -7,6 +7,7 @@ import {
   type AcademicTerm,
   type NbtTimetableClient,
   type Timetable,
+  type TimetableMeeting,
 } from '@nbtca/nbtcal/timetable';
 import type { AppContext, View, ViewIntent } from '../view.js';
 import type { SearchSources } from '../search.js';
@@ -57,7 +58,12 @@ import {
   loadTimetableCache,
   clearScheduleCache,
 } from '../../features/schedule-store.js';
-import { loadSchoolCalendarOrCache, peekCalendar } from '../../features/calendar.js';
+import {
+  loadSchoolCalendarOrCache,
+  peekCalendar,
+  peekSchoolCalendar,
+} from '../../features/calendar.js';
+import { createStudentRecordsClient } from '../../features/student-records-client.js';
 import {
   currentAcademicWindow,
   inferWeekOneMonday,
@@ -189,6 +195,7 @@ function returnToHub(): boolean {
       weekOne: backWeekOne,
       timetable: tt,
       gridCursor: state.gridCursor ?? todayGridCursor(schedule, tt.periods, new Date()),
+      ...(state.exams ? { exams: state.exams } : {}),
     };
     return true;
   }
@@ -456,12 +463,47 @@ async function openStudentRecords(
   }
 }
 
+let examsRequested: string | undefined;
+
+/** Fetches this term's exams once per term so the detail page can show a course's exam; failures stay silent. */
+async function loadDetailExtras(ctx: AppContext): Promise<void> {
+  const generation = lifecycleGeneration;
+  if (!peekSchoolCalendar()) {
+    void loadSchoolCalendarOrCache(ctx.signal)
+      .then(() => {
+        if (isLifecycleActive(ctx, generation)) ctx.rerender();
+      })
+      .catch(() => undefined);
+  }
+  const term = state.term ?? state.timetable?.term;
+  if (!session || !term || state.exams || examsRequested === termKey(term)) return;
+  examsRequested = termKey(term);
+  try {
+    const records = await createStudentRecordsClient(
+      session.timetableTransport,
+      JWXT_ORIGIN,
+    ).fetchRecords('exams', term, ctx.signal);
+    if (!isLifecycleActive(ctx, generation) || records.kind !== 'exams') return;
+    const current = state.term ?? state.timetable?.term;
+    if (!current || termKey(current) !== termKey(records.term)) return;
+    state = { ...state, exams: records.items };
+    ctx.rerender();
+  } catch {
+    examsRequested = undefined;
+  }
+}
+
+function openDetail(meeting: TimetableMeeting, from: 'hub' | 'week', ctx?: AppContext): void {
+  state = { ...state, mode: 'meetingDetail', detailMeeting: meeting, detailFrom: from };
+  if (ctx) void loadDetailExtras(ctx);
+}
+
 /** Opens the first meeting of a course by name, as if picked from the grid. */
-function openCourse(name: string): void {
+function openCourse(name: string, ctx: AppContext): void {
   if (state.mode !== 'hub' && !returnToHub()) return;
   const meeting = state.timetable?.meetings.find((candidate) => candidate.courseName === name);
   if (!meeting) return;
-  state = { ...state, mode: 'meetingDetail', detailMeeting: meeting, detailFrom: 'hub' };
+  openDetail(meeting, 'hub', ctx);
 }
 
 function startLogin(ctx: AppContext): void {
@@ -520,11 +562,12 @@ export const scheduleView = {
 
   enter(intent: ViewIntent, ctx: AppContext): void {
     if (intent.kind === 'login' && state.mode === 'public') startLogin(ctx);
-    if (intent.kind === 'course' && state.timetable) openCourse(intent.name);
+    if (intent.kind === 'course' && state.timetable) openCourse(intent.name, ctx);
   },
 
   async dispose(): Promise<void> {
     lifecycleGeneration += 1;
+    examsRequested = undefined;
     pendingRecordsKind = null;
     recordsPanel?.dispose();
     recordsPanel = null;
@@ -796,12 +839,7 @@ export const scheduleView = {
             return;
           }
           if (nav.kind === 'openDetail') {
-            state = {
-              ...state,
-              mode: 'meetingDetail',
-              detailMeeting: nav.meeting,
-              detailFrom: 'hub',
-            };
+            openDetail(nav.meeting, 'hub', ctx);
             return;
           }
         }
@@ -929,12 +967,7 @@ export const scheduleView = {
           return;
         }
         if (nav.kind === 'openDetail') {
-          state = {
-            ...state,
-            mode: 'meetingDetail',
-            detailMeeting: nav.meeting,
-            detailFrom: 'week',
-          };
+          openDetail(nav.meeting, 'week', ctx);
           return;
         }
         if (nav.kind === 'emptyCell') return;

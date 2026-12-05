@@ -811,32 +811,39 @@ describe('renderMeetingDetail', () => {
   it('adds periods, length, progress, the next session, and other slots', () => {
     const meeting = mk({ weekday: 4, weeks: [1, 2, 3] });
     const other = mk({ weekday: 1, weeks: [4] });
-    const progress = {
+    const session = (week: number, date: string) => ({
+      meeting,
+      week,
+      date,
+      startTime: '08:00',
+      endTime: '09:40',
+      start: campusDateTime(date, '08:00'),
+      end: campusDateTime(date, '09:40'),
+    });
+    const second = session(2, '2026-09-17');
+    const sessions = [session(1, '2026-09-10'), second, session(3, '2026-09-24')];
+    const progress: CourseProgress = {
       now: campusDateTime('2026-09-16', '12:00'),
       held: 1,
       total: 4,
-      next: {
-        meeting,
-        week: 1,
-        date: '2026-09-17',
-        startTime: '08:00',
-        endTime: '09:40',
-        start: campusDateTime('2026-09-17', '08:00'),
-        end: campusDateTime('2026-09-17', '09:40'),
-      },
+      next: second,
+      sessions,
+      cancelled: [],
+      moved: [],
       others: [other],
       termWeeks: 4,
-      currentWeek: 1,
+      currentWeek: 2,
     };
     const out = stripAnsi(renderMeetingDetail(meeting, periods, 100, progress));
-    expect(out).toMatch(/Time\s+Thu 08:00-09:40  -  periods 1-2  -  100 min/);
-    expect(out).toContain('now week 1');
-    expect(out).toContain('# # # .');
-    expect(out).toContain('1 done, 3 to go');
-    expect(out).toMatch(/Next\s+Tomorrow 08:00  -  in 20h/);
-    expect(out).toMatch(/Also\s+Mon 08:00-09:40  -  weeks 4/);
+    expect(out).toMatch(/> Next {2}Tomorrow 08:00 {2}- {2}in 20h/);
+    expect(out).toMatch(/Time\s+Thu 08:00-09:40 {2}- {2}periods 1-2 {2}- {2}100 min/);
+    expect(out).toContain('now week 2');
+    expect(out).toMatch(/====-{12} {2}1 done, 3 to go/);
+    expect(out).toContain('# @ o .');
+    expect(out).toContain('# done   @ this week   o to go');
+    expect(out).toMatch(/Also\s+Mon 08:00-09:40 {2}- {2}weeks 4/);
 
-    const live = { ...progress, live: progress.next, now: campusDateTime('2026-09-17', '09:00') };
+    const live = { ...progress, live: second, now: campusDateTime('2026-09-17', '09:00') };
     expect(stripAnsi(renderMeetingDetail(meeting, periods, 100, live))).toContain(
       'In class now, 40 min left',
     );
@@ -845,6 +852,78 @@ describe('renderMeetingDetail', () => {
     expect(stripAnsi(renderMeetingDetail(meeting, periods, 100, ended))).toContain(
       'Finished for this term',
     );
+  });
+
+  it('marks days off and make-up days, and names the exam and the course kind', () => {
+    const meeting = mk({ weekday: 4, weeks: [1, 2, 3], kind: 'practice' });
+    const at = (week: number, date: string) => ({
+      meeting,
+      week,
+      date,
+      startTime: '08:00',
+      endTime: '09:40',
+      start: campusDateTime(date, '08:00'),
+      end: campusDateTime(date, '09:40'),
+    });
+    const moved = at(3, '2026-09-26');
+    const progress: CourseProgress = {
+      now: campusDateTime('2026-09-01', '12:00'),
+      held: 0,
+      total: 2,
+      next: at(1, '2026-09-10'),
+      sessions: [at(1, '2026-09-10'), moved],
+      cancelled: [{ occurrence: at(2, '2026-09-17'), reason: 'Holiday' }],
+      moved: [{ occurrence: moved, from: '2026-09-24' }],
+      others: [],
+      termWeeks: 3,
+      currentWeek: 0,
+    };
+    const exam = {
+      courseCode: null,
+      courseName: meeting.courseName,
+      examName: null,
+      timeText: null,
+      start: campusDateTime('2026-09-30', '13:00'),
+      end: campusDateTime('2026-09-30', '15:00'),
+      location: 'A101',
+      campus: null,
+      seat: '12',
+      assessment: null,
+    };
+    const out = stripAnsi(renderMeetingDetail(meeting, periods, 120, progress, exam));
+    expect(out).toContain('[practice]');
+    expect(out).toContain('o x o');
+    expect(out).toContain('x day off');
+    expect(out).toMatch(/Off\s+Sep 17 Thu Holiday/);
+    expect(out).toMatch(/Moved\s+Sep 26 Sat for Sep 24 Thu/);
+    expect(out).toMatch(
+      /Exam\s+Sep 30 Wed 13:00-15:00 {2}- {2}in 29d 1h {2}- {2}A101 {2}- {2}Seat: 12/,
+    );
+  });
+
+  it('lists course facts from the timetable and badges a retake', () => {
+    const meeting = mk({
+      details: {
+        courseCode: '20134268',
+        credits: 3,
+        totalHours: 48,
+        hours: [
+          { label: '讲课学时', hours: 16 },
+          { label: '上机学时', hours: 32 },
+        ],
+        assessment: 'Exam',
+        nature: 'Major',
+        category: null,
+        teachingMode: 'Bilingual',
+        retake: true,
+      },
+    });
+    const out = stripAnsi(renderMeetingDetail(meeting, periods, 120));
+    expect(out).toContain('[retake]');
+    expect(out).toMatch(
+      /Course\s+3 credits {2}- {2}48 hours \(讲课 16 \+ 上机 32\) {2}- {2}Exam {2}- {2}Major {2}- {2}Bilingual/,
+    );
+    expect(stripAnsi(renderMeetingDetail(mk({}), periods))).not.toContain('Course');
   });
 
   it('never collapses into one array entry when split on newlines', () => {

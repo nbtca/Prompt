@@ -230,6 +230,7 @@ export const peekCalendar = eventsFeed.peek;
 export const loadCalendarOrThrow = eventsFeed.load;
 export const loadCalendarOrCache = eventsFeed.loadOrCache;
 export const loadSchoolCalendarOrCache = schoolFeed.loadOrCache;
+export const peekSchoolCalendar = schoolFeed.peek;
 export const calendarCheckedAt = eventsFeed.checkedAt;
 
 /** Full-width brackets already carry their own spacing; a half-width space beside one reads as a double gap. */

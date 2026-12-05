@@ -13,6 +13,14 @@ export interface GlobalKeyResult {
 }
 
 const ESC = '\x1b';
+const PASTE_START = '\x1b[200~';
+const PASTE_END = '\x1b[201~';
+/** Prefix marking a decoded key as pasted text, which must be inserted literally rather than run as keys. */
+export const PASTE = '\x1b[200~';
+
+export function pastedText(key: string): string | undefined {
+  return key.startsWith(PASTE) ? key.slice(PASTE.length) : undefined;
+}
 const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 function isControl(value: string): boolean {
@@ -83,6 +91,15 @@ export class KeyStreamDecoder {
       const first = value[0];
       if (first === undefined) break;
 
+      if (value.startsWith(PASTE_START)) {
+        const end = value.indexOf(PASTE_END);
+        if (end < 0 && !flush) break;
+        const body = value.slice(PASTE_START.length, end < 0 ? undefined : end);
+        keys.push(PASTE + body.replace(/\r\n?/g, '\n'));
+        offset += end < 0 ? value.length : end + PASTE_END.length;
+        continue;
+      }
+
       if (first === ESC) {
         const length = escapeSequenceLength(value);
         if (length === null) {
@@ -133,8 +150,7 @@ export function routeGlobalKey(
   current: ViewId,
 ): GlobalKeyResult {
   if (key === 'q' || key === '\x03') return { quit: true, handled: true };
-  if (key === '\x1b')
-    return current === 'home' ? { quit: true, handled: true } : { back: true, handled: true };
+  if (key === '\x1b') return current === 'home' ? { handled: true } : { back: true, handled: true };
   if (key === '\t') {
     const i = viewIds.indexOf(current);
     return switchResult(viewIds[(i + 1) % viewIds.length]);

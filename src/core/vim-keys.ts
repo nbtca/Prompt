@@ -8,6 +8,10 @@ const VIM_TO_SEQ: Record<string, Buffer> = {
 
 type StreamEmit = (event: string | symbol, ...args: unknown[]) => boolean;
 
+// Pasted text arrives between these markers and must reach the app unchanged.
+const PASTE_START = '\x1b[200~';
+const PASTE_END = '\x1b[201~';
+
 let vimActive = true;
 
 export function setVimKeysActive(active: boolean): void {
@@ -137,6 +141,7 @@ export function enableVimKeys(): void {
     flushTimer = undefined;
   };
 
+  let pasting = false;
   const emitKeys = (keys: readonly Buffer[]): boolean => {
     let emitted = false;
     for (let index = 0; index < keys.length; index += 1) {
@@ -147,7 +152,11 @@ export function enableVimKeys(): void {
 
       const key = keys[index];
       if (key === undefined) continue;
-      const sequence = key.length === 1 ? VIM_TO_SEQ[String.fromCharCode(key[0] ?? 0)] : undefined;
+      const marker = key.toString('latin1');
+      if (marker === PASTE_START) pasting = true;
+      if (marker === PASTE_END) pasting = false;
+      const sequence =
+        key.length === 1 && !pasting ? VIM_TO_SEQ[String.fromCharCode(key[0] ?? 0)] : undefined;
       emitted = originalEmit('data', sequence ?? key) || emitted;
     }
     return emitted;

@@ -24,6 +24,9 @@ const GAP = 4;
 const MIN_COLS = 30;
 const MIN_ROWS = 7;
 const MIN_PANORAMA_ROWS = 8;
+// A panorama is a backdrop, not the page: it keeps to a strip so the content stays the focus.
+const MAX_PANORAMA_ROWS = 14;
+const PANORAMA_SHARE = 0.4;
 const MAX_COLS = 130;
 const TEA_COLS = 16;
 const TEA_ROWS = 6;
@@ -118,9 +121,16 @@ export function withAmbient(
 
   const legend = spec.kind === 'stars' ? [space.indent + spec.legend] : [];
   const below = rows - body.length - 1 - legend.length;
-  const panorama = scene(spec, cols - indent * 2, below, now);
-  if (panorama && below >= MIN_PANORAMA_ROWS) {
-    return [...body, '', ...panorama.map((line) => space.indent + line), ...legend];
+  const strip = Math.min(
+    below,
+    MAX_PANORAMA_ROWS,
+    Math.max(MIN_PANORAMA_ROWS, Math.round(rows * PANORAMA_SHARE)),
+  );
+  const panorama =
+    below >= MIN_PANORAMA_ROWS ? scene(spec, cols - indent * 2, strip, now) : undefined;
+  if (panorama) {
+    const gap = Array.from({ length: below - strip }, () => '');
+    return [...body, '', ...gap, ...panorama.map((line) => space.indent + line), ...legend];
   }
 
   const contentWidth = Math.max(0, ...body.map(visualWidth));

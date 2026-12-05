@@ -22,10 +22,10 @@ describe('spinner', () => {
     expect(spinnerFrame(0)).toBe(spinnerFrame(10 * 80));
   });
 
-  it('loadingLines keeps the spinner and the message on one line when it fits', () => {
+  it('loadingLines keeps the indicator and the message on one line when it fits', () => {
     const [line, ...rest] = loadingLines('loading', 40, 0);
     expect(rest).toEqual([]);
-    expect(stripAnsi(line ?? '')).toBe(`   ${spinnerFrame(0)} loading`);
+    expect(stripAnsi(line ?? '')).toBe('   -  loading');
   });
 
   it('loadingLines drops the spinner rather than stranding it on its own line', () => {

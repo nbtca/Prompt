@@ -106,6 +106,22 @@ describe('GlobalSearch', () => {
     expect(search.handleKey('\r', 20)).toMatchObject({ group: 'courses' });
   });
 
+  it('previews matches while typing and opens them with the down arrow', () => {
+    const search = new GlobalSearch(() => sources);
+    for (const key of 'repair') search.handleKey(key, 20);
+    expect(search.typing).toBe(true);
+    const preview = stripAnsi(search.render(80, 20).join('\n'));
+    expect(preview).toContain('Repair day');
+    expect(search.handleKey('\x1b[B', 20)).toBeUndefined();
+    expect(search.typing).toBe(false);
+  });
+
+  it('says early when the typed query matches nothing', () => {
+    const search = new GlobalSearch(() => sources);
+    for (const key of 'zzz') search.handleKey(key, 20);
+    expect(stripAnsi(search.render(80, 20).join('\n'))).toContain('No results for "zzz"');
+  });
+
   it('says when nothing matched and keeps the query open', () => {
     const search = new GlobalSearch(() => sources);
     type(search, 'zzz');

@@ -23,6 +23,9 @@ export interface Translations {
     moreBelow: string;
     offline: string;
     offlineSince: string;
+    syncing: string;
+    offlineShort: string;
+    updatedAt: string;
     justNow: string;
   };
   menu: {
@@ -394,6 +397,22 @@ export interface Translations {
     detailToday: string;
     detailTomorrow: string;
     detailAlso: string;
+    detailLegendHeld: string;
+    detailLegendNow: string;
+    detailLegendAhead: string;
+    detailLegendOff: string;
+    detailCancelled: string;
+    detailMoved: string;
+    detailMovedValue: string;
+    detailExam: string;
+    detailKindPractice: string;
+    detailKindOther: string;
+    detailCourse: string;
+    detailCredits: string;
+    detailHours: string;
+    detailHoursSplit: string;
+    detailNature: string;
+    detailRetake: string;
     detailWeeksValue: string;
     untimedNote: string;
     weekNext: string;

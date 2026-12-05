@@ -2,6 +2,8 @@ import { c, type, space, glyph, brandMark, bodyEdge, bodyWidth } from '../core/t
 import { pickIcon } from '../core/icons.js';
 import { fmt, getCurrentLanguage, t } from '../i18n/index.js';
 import type { ViewId } from './keys.js';
+import type { ViewStatus } from './view.js';
+import { spinnerFrame } from '../core/components/spinner.js';
 import { clipAnsiToVisualWidth, stripAnsi, visualWidth, wrapAnsiWithIndent } from '../core/text.js';
 
 export const HEADER_LINES = 3;
@@ -29,12 +31,12 @@ function renderRule(cols: number, glow?: { from: number; to: number }): string {
   const rule = glyph.rule();
   const start = glow ? Math.max(0, glow.from - visualWidth(indent)) : ruleWidth;
   const end = glow ? Math.min(ruleWidth, glow.to - visualWidth(indent)) : ruleWidth;
-  if (start >= end) return indent + c.muted(rule.repeat(ruleWidth));
+  if (start >= end) return indent + c.rule(rule.repeat(ruleWidth));
   return (
     indent +
-    c.muted(rule.repeat(start)) +
+    c.rule(rule.repeat(start)) +
     c.brand(rule.repeat(end - start)) +
-    c.muted(rule.repeat(ruleWidth - end))
+    c.rule(rule.repeat(ruleWidth - end))
   );
 }
 
@@ -143,6 +145,21 @@ export function dataAge(checkedAt: Date, now = new Date()): string {
   let [unit, size] = AGE_STEPS[0] ?? ['minute', 60_000];
   for (const step of AGE_STEPS) if (elapsed >= step[1]) [unit, size] = step;
   return format.format(-Math.floor(elapsed / size), unit);
+}
+
+/** A few words on the page's data for the right end of the footer, styled by how much it matters. */
+export function statusText(status: ViewStatus | undefined, now = new Date()): string | undefined {
+  if (!status) return undefined;
+  const trans = t().common;
+  if (status.kind === 'loading')
+    return type.muted(`${spinnerFrame(now.getTime())} ${trans.syncing}`);
+  if (status.kind === 'offline') {
+    const age = status.since ? ` ${glyph.sep()} ${dataAge(status.since, now)}` : '';
+    return c.warn(`${pickIcon('●', '*')} ${trans.offlineShort}${age}`);
+  }
+  return type.muted(
+    `${pickIcon('●', '*')} ${fmt(trans.updatedAt, { age: dataAge(status.at, now) })}`,
+  );
 }
 
 export function offlineNotice(cols: number, checkedAt?: Date, now = new Date()): string[] {
@@ -275,5 +292,6 @@ function withPosition(
   const edge = bodyEdge(cols);
   const gap = edge - visualWidth(indent + hintText) - visualWidth(position);
   if (gap < 2) return hint;
-  return hint + ' '.repeat(gap) + type.hint(position) + ' '.repeat(cols - edge);
+  const styled = position.includes('\x1b') ? position : type.hint(position);
+  return hint + ' '.repeat(gap) + styled + ' '.repeat(cols - edge);
 }

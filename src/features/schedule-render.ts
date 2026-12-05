@@ -8,6 +8,7 @@ import type {
 } from '@nbtca/nbtcal/timetable';
 import { campusDateTime, campusIsoDate, createTimetableSchedule } from '@nbtca/nbtcal/timetable';
 import { countdownParts, isCountdownUrgent, type Countdown } from './calendar-query.js';
+import type { StudentExam } from '@nbtca/nbtcal/academic';
 import type { CourseProgress } from './course-progress.js';
 import { c, type, space, glyph, MAX_FRAME_COLS, bodyWidth } from '../core/theme.js';
 import { pickIcon } from '../core/icons.js';
@@ -718,16 +719,62 @@ function formatWeekRange(weeks: readonly number[]): string {
   return parts.join(t().timetable.listSeparator);
 }
 
-function weekStrip(meeting: TimetableMeeting, progress: CourseProgress): string {
-  const weeks = new Set(meeting.weeks);
-  const full = pickIcon('■', '#');
-  const empty = pickIcon('·', '.');
+type WeekState = 'held' | 'ahead' | 'off' | 'none';
+
+const WEEK_MARKS: Record<WeekState, () => string> = {
+  held: () => c.brand(pickIcon('■', '#')),
+  ahead: () => type.body(pickIcon('□', 'o')),
+  off: () => c.warn(pickIcon('×', 'x')),
+  none: () => type.muted(pickIcon('·', '.')),
+};
+
+function weekStates(progress: CourseProgress): WeekState[] {
+  const at = progress.now.getTime();
   return Array.from({ length: progress.termWeeks }, (_, index) => {
     const week = index + 1;
-    const mark = weeks.has(week) ? full : empty;
-    if (week === progress.currentWeek) return type.active(mark);
-    return weeks.has(week) && week > progress.currentWeek ? type.body(mark) : type.muted(mark);
-  }).join(' ');
+    const sessions = progress.sessions.filter((o) => o.week === week);
+    if (sessions.length > 0) {
+      return sessions.every((o) => o.end.getTime() <= at) ? 'held' : 'ahead';
+    }
+    return progress.cancelled.some((o) => o.occurrence.week === week) ? 'off' : 'none';
+  });
+}
+
+/** One cell per teaching week with numbers above and a key below, naming only the marks that appear. */
+function weekTimeline(progress: CourseProgress): string[] {
+  const trans = t().timetable;
+  const states = weekStates(progress);
+  const width = states.length * 2 - 1;
+  let ruler = '';
+  for (let week = 1; week <= states.length; week += week === 1 ? 4 : 5) {
+    const label = String(week);
+    const at = (week - 1) * 2;
+    if (at >= ruler.length && at + label.length <= width) ruler = ruler.padEnd(at) + label;
+  }
+  const current = progress.currentWeek;
+  const cells = states.map((state, index) => {
+    if (index + 1 !== current) return WEEK_MARKS[state]();
+    return state === 'none' ? type.active(pickIcon('▪', '*')) : type.active(pickIcon('◆', '@'));
+  });
+  const present = new Set(states);
+  const legend: string[] = [];
+  if (present.has('held'))
+    legend.push(`${WEEK_MARKS.held()} ${type.muted(trans.detailLegendHeld)}`);
+  if (current >= 1 && current <= states.length) {
+    legend.push(`${type.active(pickIcon('◆', '@'))} ${type.muted(trans.detailLegendNow)}`);
+  }
+  if (present.has('ahead')) {
+    legend.push(`${WEEK_MARKS.ahead()} ${type.muted(trans.detailLegendAhead)}`);
+  }
+  if (present.has('off')) legend.push(`${WEEK_MARKS.off()} ${type.muted(trans.detailLegendOff)}`);
+  return [type.muted(ruler), cells.join(' '), legend.join('   ')];
+}
+
+function progressBar(progress: CourseProgress, width: number): string {
+  const filled = Math.round((progress.held / progress.total) * width);
+  const done = pickIcon('━', '=');
+  const rest = pickIcon('─', '-');
+  return `${c.brand(done.repeat(filled))}${c.rule(rest.repeat(width - filled))}`;
 }
 
 function periodLabel(meeting: TimetableMeeting): string {
@@ -747,31 +794,64 @@ function sessionMinutes(meeting: TimetableMeeting, periods: readonly TimetablePe
   return Math.max(0, minutes(end) - minutes(start));
 }
 
-function sessionDay(occurrence: TimetableOccurrence, now: Date): string {
-  const trans = t().timetable;
-  const today = campusIsoDate(now);
-  const tomorrow = campusIsoDate(new Date(now.getTime() + 86_400_000));
-  if (occurrence.date === today) return trans.detailToday;
-  if (occurrence.date === tomorrow) return trans.detailTomorrow;
-  const date = new Date(`${occurrence.date}T00:00:00Z`).toLocaleDateString(
+function isoWeekdayOf(iso: string): number {
+  return ((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+}
+
+function calendarDay(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`).toLocaleDateString(
     getCurrentLanguage() === 'zh' ? 'zh-CN' : 'en-US',
     { month: 'short', day: 'numeric', timeZone: 'UTC' },
   );
-  return `${date} ${weekdayName(occurrence.meeting.weekday, 'short')}`;
+  return `${date} ${weekdayName(isoWeekdayOf(iso), 'short')}`;
 }
 
-function nextSessionText(progress: CourseProgress): string | string[] {
+function sessionDay(iso: string, now: Date): string {
+  const trans = t().timetable;
+  if (iso === campusIsoDate(now)) return trans.detailToday;
+  if (iso === campusIsoDate(new Date(now.getTime() + 86_400_000))) return trans.detailTomorrow;
+  return calendarDay(iso);
+}
+
+/** The line under the title: the class in progress, the next one, or that the course is over. */
+function heroLine(progress: CourseProgress, dot: string): string {
   const trans = t().timetable;
   if (progress.live) {
     const minutes = Math.max(
       1,
       Math.ceil((progress.live.end.getTime() - progress.now.getTime()) / 60_000),
     );
-    return fmt(trans.detailLiveNow, { minutes });
+    return `${c.success(pickIcon('●', '*'))} ${type.heading(fmt(trans.detailLiveNow, { minutes }))}`;
   }
-  if (!progress.next) return trans.detailEnded;
-  const countdown = formatClassCountdown(countdownParts(progress.next.start, progress.now));
-  return [`${sessionDay(progress.next, progress.now)} ${progress.next.startTime}`, countdown];
+  if (!progress.next) return type.muted(trans.detailEnded);
+  const parts = countdownParts(progress.next.start, progress.now);
+  const countdown = formatClassCountdown(parts);
+  const when = `${sessionDay(progress.next.date, progress.now)} ${progress.next.startTime}`;
+  const mark = isCountdownUrgent(parts) ? c.warn(pickIcon('▸', '>')) : c.brand(pickIcon('▸', '>'));
+  return `${mark} ${type.muted(trans.detailNext)}  ${type.heading(when)}${type.muted(dot + countdown)}`;
+}
+
+function examValue(exam: StudentExam, now: Date): string[] {
+  const records = t().records;
+  const clock = (date: Date) =>
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Shanghai',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(date);
+  const time =
+    exam.start && exam.end
+      ? `${sessionDay(campusIsoDate(exam.start), now)} ${rangeLabel(clock(exam.start), clock(exam.end))}`
+      : (exam.timeText ?? records.timeUnavailable);
+  return [
+    time,
+    ...(exam.start && exam.start > now
+      ? [formatClassCountdown(countdownParts(exam.start, now))]
+      : []),
+    ...(exam.location ? [exam.location] : []),
+    ...(exam.seat ? [fmt(records.seat, { value: exam.seat })] : []),
+  ];
 }
 
 function joinSegments(value: string | readonly string[], dot: string, width: number): string[] {
@@ -795,8 +875,39 @@ interface DetailRow {
   label: string;
   /** Segments joined by a separator dot; lines break between segments before inside one. */
   value: string | readonly string[];
-  /** A pre-styled line under the value, dropped when it does not fit. */
-  below?: string;
+  /** Pre-styled lines under the value, dropped together when any does not fit. */
+  below?: readonly string[];
+}
+
+const PROGRESS_BAR_CELLS = 16;
+
+/** "3 学分 · 48 学时（讲课 16 + 上机 32）· 考试 · 专业 · 双语教学", leaving out what the timetable lacks. */
+function courseFacts(meeting: TimetableMeeting): string[] {
+  const details = meeting.details;
+  if (!details) return [];
+  const trans = t().timetable;
+  const number = (value: number) => String(Number(value.toFixed(1)));
+  const split =
+    details.hours.length > 1
+      ? fmt(trans.detailHoursSplit, {
+          parts: details.hours
+            .map(({ label, hours }) => `${label.replace(/学时$/u, '')} ${number(hours)}`)
+            .join(' + '),
+        })
+      : '';
+  return [
+    ...(details.credits === null
+      ? []
+      : [fmt(trans.detailCredits, { credits: number(details.credits) })]),
+    ...(details.totalHours === null
+      ? []
+      : [`${fmt(trans.detailHours, { hours: number(details.totalHours) })}${split}`]),
+    ...[
+      details.assessment,
+      details.nature && fmt(trans.detailNature, { nature: details.nature }),
+      details.teachingMode,
+    ].filter((part): part is string => Boolean(part)),
+  ];
 }
 
 export function renderMeetingDetail(
@@ -804,6 +915,7 @@ export function renderMeetingDetail(
   periods: readonly TimetablePeriod[],
   cols = Number.POSITIVE_INFINITY,
   progress?: CourseProgress,
+  exam?: StudentExam,
 ): string {
   const trans = t();
   const dot = `  ${glyph.sep()}  `;
@@ -820,13 +932,23 @@ export function renderMeetingDetail(
   ];
   if (meeting.location)
     rows.push({ label: trans.timetable.detailLocation, value: meeting.location });
+  const facts = courseFacts(meeting);
+  if (facts.length > 0) rows.push({ label: trans.timetable.detailCourse, value: facts });
   if (meeting.teacherNames.length > 0) {
     rows.push({
       label: trans.timetable.detailTeacher,
       value: meeting.teacherNames.join(trans.timetable.teacherSeparator),
     });
   }
-  const showStrip = progress !== undefined && progress.termWeeks > 1;
+  if (progress && progress.total > 0) {
+    rows.push({
+      label: trans.timetable.detailProgress,
+      value: `${progressBar(progress, PROGRESS_BAR_CELLS)}  ${fmt(
+        trans.timetable.detailProgressValue,
+        { held: progress.held, left: progress.total - progress.held },
+      )}`,
+    });
+  }
   rows.push({
     label: trans.timetable.detailWeeks,
     value:
@@ -836,18 +958,32 @@ export function renderMeetingDetail(
             fmt(trans.timetable.detailCurrentWeek, { week: progress.currentWeek }),
           ]
         : formatWeekRange(meeting.weeks),
-    ...(showStrip ? { below: weekStrip(meeting, progress) } : {}),
+    ...(progress && progress.termWeeks > 1 ? { below: weekTimeline(progress) } : {}),
   });
-  if (progress && progress.total > 0) {
+  if (progress && progress.cancelled.length > 0) {
     rows.push({
-      label: trans.timetable.detailProgress,
-      value: fmt(trans.timetable.detailProgressValue, {
-        held: progress.held,
-        left: progress.total - progress.held,
-      }),
+      label: trans.timetable.detailCancelled,
+      value: progress.cancelled.map(
+        ({ occurrence, reason }) => `${calendarDay(occurrence.date)} ${reason}`,
+      ),
     });
-    rows.push({ label: trans.timetable.detailNext, value: nextSessionText(progress) });
   }
+  if (progress && progress.moved.length > 0) {
+    rows.push({
+      label: trans.timetable.detailMoved,
+      value: progress.moved.map(({ occurrence, from }) =>
+        fmt(trans.timetable.detailMovedValue, {
+          date: calendarDay(occurrence.date),
+          from: calendarDay(from),
+        }),
+      ),
+    });
+  }
+  if (exam)
+    rows.push({
+      label: trans.timetable.detailExam,
+      value: examValue(exam, progress?.now ?? new Date()),
+    });
   for (const other of progress?.others ?? []) {
     rows.push({
       label: trans.timetable.detailAlso,
@@ -862,9 +998,29 @@ export function renderMeetingDetail(
   const indent = visualWidth(space.indent) < width ? space.indent : '';
   const contentWidth = Math.max(1, width - visualWidth(indent));
   const labelWidth = rows.reduce((w, { label }) => Math.max(w, visualWidth(label)), 0);
-  const lines = wrapAnsiToVisualWidth(type.heading(meeting.courseName), contentWidth).map(
-    (part) => `${indent}${part}`,
-  );
+  const kind =
+    meeting.kind === 'regular'
+      ? ''
+      : meeting.kind === 'practice'
+        ? trans.timetable.detailKindPractice
+        : trans.timetable.detailKindOther;
+  const badges = [
+    ...(kind ? [c.accent(`[${kind}]`)] : []),
+    ...(meeting.details?.retake ? [c.warn(`[${trans.timetable.detailRetake}]`)] : []),
+  ];
+  const badge = badges.length > 0 ? `  ${badges.join(' ')}` : '';
+  const title = wrapAnsiToVisualWidth(
+    `${type.heading(meeting.courseName)}${badge}`,
+    contentWidth,
+  ).map((part) => `${indent}${part}`);
+  const lines = [...title];
+  if (progress) {
+    lines.push(
+      ...wrapAnsiToVisualWidth(heroLine(progress, dot), contentWidth).map(
+        (part) => `${indent}${part}`,
+      ),
+    );
+  }
   lines.push('');
 
   for (const { label, value, below } of rows) {
@@ -876,7 +1032,9 @@ export function renderMeetingDetail(
       lines.push(
         ...parts.map((part, index) => `${index === 0 ? inlinePrefix : continuation}${part}`),
       );
-      if (below && visualWidth(continuation + below) <= width) lines.push(continuation + below);
+      if (below?.every((line) => visualWidth(continuation + line) <= width)) {
+        lines.push(...below.map((line) => continuation + line));
+      }
       continue;
     }
 

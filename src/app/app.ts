@@ -4,11 +4,18 @@ import { frameWidth } from '../core/theme.js';
 import {
   isPrintableKey,
   KeyStreamDecoder,
+  pastedText,
   routeGlobalKey,
   type GlobalKeyResult,
   type ViewId,
 } from './keys.js';
-import { captureFooterHint, renderHeader, renderFooter, resolveChromeLayout } from './chrome.js';
+import {
+  captureFooterHint,
+  renderHeader,
+  renderFooter,
+  resolveChromeLayout,
+  statusText,
+} from './chrome.js';
 import type { AppContext, AppSize, View, ViewIntent } from './view.js';
 import { homeView } from './views/home.js';
 import { planAmbient, withAmbient } from './ambient.js';
@@ -20,19 +27,25 @@ import { eventsView } from './views/events.js';
 import { settingsView } from './views/settings.js';
 import { getAppTabs } from './tabs.js';
 import { renderHelp } from './help.js';
+import { layered } from './overlay.js';
 import { GlobalSearch, type SearchSources } from './search.js';
 import { REVEAL_FRAME_MS, REVEAL_MAX_MS, revealDuration, revealFrame } from './reveal.js';
 import { getCapabilities } from '../core/capabilities.js';
 import { animateFor, needsFrame } from '../core/motion.js';
 import { setVimKeysActive } from '../core/vim-keys.js';
 import { t } from '../i18n/index.js';
-import { SPINNER_FRAME_MS } from '../core/components/spinner.js';
+import { BUSY_FRAME_MS } from '../core/components/spinner.js';
 import { peekSchedule } from '../features/schedule-view.js';
 import { promptClass, promptLine } from '../features/prompt-line.js';
 import { useUnicodeIcons } from '../core/icons.js';
 
 const TAB_GLOW_MS = 240;
+// A load that finishes within this never shows its indicator, so fast pages do not flash.
+const LOADING_GRACE_MS = 400;
 const CTRL_O = '\x0f';
+const CTRL_Z = '\x1a';
+const FOCUS_IN = '\x1b[I';
+const FOCUS_OUT = '\x1b[O';
 
 export async function runApp(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
@@ -53,6 +66,8 @@ export async function runApp(): Promise<void> {
   let jumpedFrom: { view: ViewId; scroll: number } | undefined;
   let searchedFrom: { view: ViewId; scroll: number } | undefined;
   let wasLoading = false;
+  let loadingSince: number | undefined;
+  let focused = true;
   let helpOpen = false;
   let search: GlobalSearch | undefined;
   let welcome: Welcome | undefined = needsOnboarding() ? new Welcome() : undefined;
@@ -148,14 +163,25 @@ export async function runApp(): Promise<void> {
       glowing,
     );
     const activeTab = tabs.find((tab) => tab.id === view);
-    const plan = helpOpen ? undefined : planAmbient(view, active?.ambient?.(), resolveDecoration());
+    const plan = planAmbient(view, active?.ambient?.(), resolveDecoration());
+    const loadingNow = active?.isLoading?.() === true;
+    if (!loadingNow) loadingSince = undefined;
+    else loadingSince ??= Date.now();
+    const waiting = loadingSince !== undefined && Date.now() - loadingSince < LOADING_GRACE_MS;
     const body = welcome
       ? welcome.render(cols, ctx.bodyRows)
       : search
         ? search.render(cols, ctx.bodyRows)
         : helpOpen
-          ? renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols)
-          : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
+          ? layered(
+              withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows),
+              renderHelp(activeTab?.title ?? '', active?.shortcuts?.() ?? [], tabs.length, cols),
+              cols,
+              ctx.bodyRows,
+            )
+          : waiting
+            ? []
+            : withAmbient(active?.render(ctx) ?? [], plan, cols, ctx.bodyRows);
     const bodyScroll =
       search || helpOpen
         ? search
@@ -164,7 +190,7 @@ export async function runApp(): Promise<void> {
         : active?.capturesInput?.()
           ? Number.MAX_SAFE_INTEGER
           : scroll;
-    const loading = active?.isLoading?.() === true;
+    const loading = loadingNow;
     if (wasLoading && !loading && !helpOpen && !search) startReveal();
     wasLoading = loading;
     const height = computeBodyRows(rows, chrome.headerLines, chrome.footerLines);
@@ -181,15 +207,17 @@ export async function runApp(): Promise<void> {
             ? t().help.close
             : active?.footerHint?.(tabs.length, cols, body.length > height),
       chrome.footerLines,
-      helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined,
+      (helpOpen || active?.scrollsBody?.() === true ? scrollPercent() : undefined) ??
+        (welcome || search || helpOpen ? undefined : statusText(active?.status?.())),
     );
     const frame = composeFrameLines(header, body, footer, rows, terminalCols, bodyScroll);
     const lines = revealing(frame, header.length, Math.max(header.length, rows - footer.length));
     const patch = diffFrame(painted?.cols === terminalCols ? painted.lines : undefined, lines);
     painted = { cols: terminalCols, lines };
     if (patch) process.stdout.write(ansi.beginSync + patch + ansi.endSync);
-    scheduleBusyTick(active?.isBusy?.() === true);
-    if (needsFrame()) scheduleFrame();
+    // Nobody is watching an unfocused window, so it waits for focus instead of animating.
+    scheduleBusyTick(focused && active?.isBusy?.() === true);
+    if (focused && needsFrame()) scheduleFrame();
   }
 
   function maxScroll(): number {
@@ -241,7 +269,7 @@ export async function runApp(): Promise<void> {
       busyTimer = setTimeout(() => {
         busyTimer = undefined;
         render();
-      }, SPINNER_FRAME_MS);
+      }, BUSY_FRAME_MS);
       return;
     }
     if (busy || busyTimer === undefined) return;
@@ -255,6 +283,23 @@ export async function runApp(): Promise<void> {
       quit();
       return;
     } // Ctrl-C always quits, even mid-capture.
+    if (key === CTRL_Z && process.platform !== 'win32') {
+      suspendToShell();
+      return;
+    }
+    if (key === FOCUS_IN || key === FOCUS_OUT) {
+      focused = key === FOCUS_IN;
+      if (focused) {
+        updateTitle();
+        render();
+      }
+      return;
+    }
+    const pasted = pastedText(key);
+    if (pasted !== undefined) {
+      handlePaste(pasted);
+      return;
+    }
     if (welcome) {
       if (key === 'q') {
         quit();
@@ -327,6 +372,30 @@ export async function runApp(): Promise<void> {
     if ((g.scrollBy || active?.scrollsBody?.()) && scrollBody(g)) return;
     if (active) handleViewKey(active, key);
     render();
+  }
+
+  /** Pasted text goes only into a field that is taking text, and never runs as shortcuts. */
+  function handlePaste(text: string): void {
+    const line = text.split('\n', 1)[0] ?? '';
+    if (!line) return;
+    const active = nativeViews[view];
+    if (search?.typing) handleSearchKey(line);
+    else if (!welcome && !search && active?.capturesInput?.()) {
+      handleViewKey(active, line);
+      render();
+    }
+  }
+
+  function suspendToShell(): void {
+    suspended = true;
+    leave();
+    process.once('SIGCONT', () => {
+      if (!running) return;
+      enter();
+      suspended = false;
+      render();
+    });
+    process.kill(process.pid, 'SIGTSTP');
   }
 
   function searchSources(): SearchSources {
@@ -444,7 +513,9 @@ export async function runApp(): Promise<void> {
     keyDecoder.reset();
     ensureCursorRestored();
     try {
-      process.stdout.write(ansi.enterAlt + ansi.hideCursor + ansi.pushTitle);
+      process.stdout.write(
+        ansi.enterAlt + ansi.hideCursor + ansi.pasteOn + ansi.focusOn + ansi.pushTitle,
+      );
       title = undefined;
       updateTitle();
       if (process.stdin.isTTY) process.stdin.setRawMode(true);
@@ -463,7 +534,9 @@ export async function runApp(): Promise<void> {
     keyDecoder.reset();
     process.stdin.removeListener('data', onKey);
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
-    process.stdout.write(ansi.popTitle + ansi.showCursor + ansi.leaveAlt);
+    process.stdout.write(
+      ansi.popTitle + ansi.focusOff + ansi.pasteOff + ansi.showCursor + ansi.leaveAlt,
+    );
     process.stdin.pause();
   }
 
