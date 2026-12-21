@@ -1,11 +1,13 @@
 import { numeralLines } from '../../art/numerals.js';
+import { FILM_MS, filmScale, recapFilm } from '../../art/recap-film.js';
+import { pictureMode, renderBitmap } from '../../core/pixel-art.js';
 import { useUnicodeIcons } from '../../core/icons.js';
 import { visualWidth, wrapAnsiWithIndent } from '../../core/text.js';
 import { bodyEdge, glyph, space, type } from '../../core/theme.js';
 import { fmt, getCurrentLanguage, t } from '../../i18n/index.js';
 import type { TermRecap } from '../../features/term-recap.js';
 
-export const COUNT_UP_MS = 700;
+const COUNT_UP_MS = 700;
 const FILM_HOURS = 2;
 
 export interface RecapCard {
@@ -89,19 +91,44 @@ function numberLines(value: number, unit: string, cols: number): string[] {
   return big.map((line, row) => `${space.indent}${type.active(line)}${row === 1 ? tail : ''}`);
 }
 
+const FILM_MAX_ROWS = 9;
+const FILM_MIN_ROWS = 4;
+// Rows the card keeps for its heading, lead, detail and page dots around the picture.
+const CARD_CHROME_ROWS = 9;
+
+function filmRows(value: number, cols: number, bodyRows: number): number {
+  if (pictureMode() === 'tone') return 0;
+  const rows = Math.min(FILM_MAX_ROWS, Math.floor(bodyRows) - CARD_CHROME_ROWS);
+  const width = bodyEdge(cols) - visualWidth(space.indent);
+  return rows >= FILM_MIN_ROWS && filmScale(String(value), width, rows) >= 2 ? rows : 0;
+}
+
+/** How long a card keeps animating, whether it draws the film or counts up. */
+export const CARD_MOTION_MS = Math.max(FILM_MS, COUNT_UP_MS);
+
 export function renderRecapCard(
   cards: readonly RecapCard[],
   index: number,
   heading: string,
   elapsedMs: number,
   cols: number,
+  bodyRows = 0,
 ): string[] {
   const card = cards[index];
   if (!card) return [];
   const wrap = (text: string, style: (s: string) => string) =>
     wrapAnsiWithIndent(style(text), cols, space.indent);
   const lines = [...wrap(heading, type.heading), '', ...wrap(card.lead, type.body), ''];
-  if (card.value !== undefined) {
+  const film = card.value === undefined ? 0 : filmRows(card.value, cols, bodyRows);
+  if (card.value !== undefined && film > 0) {
+    const width = bodyEdge(cols) - visualWidth(space.indent);
+    const frame = renderBitmap(recapFilm(String(card.value), width, film, elapsedMs), undefined, 1);
+    lines.push(
+      ...frame.map((line) => `${space.indent}${line}`),
+      ...wrap(card.unit ?? '', type.body),
+      '',
+    );
+  } else if (card.value !== undefined) {
     const shown = Math.round(card.value * easeOut(Math.min(1, elapsedMs / COUNT_UP_MS)));
     lines.push(...numberLines(shown, card.unit ?? '', cols), '');
   }

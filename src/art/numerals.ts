@@ -1,4 +1,4 @@
-const FONT: Readonly<Record<string, readonly string[]>> = {
+export const NUMERAL_FONT: Readonly<Record<string, readonly string[]>> = {
   '0': ['###', '# #', '# #', '# #', '###'],
   '1': [' # ', '## ', ' # ', ' # ', '###'],
   '2': ['###', '  #', '###', '#  ', '###'],
@@ -17,7 +17,7 @@ const HALVES = { unicode: [' ', '▀', '▄', '█'], ascii: [' ', '"', '_', '#'
 
 /** Draws digits three rows tall by pairing the five pixel rows into half-block cells. */
 export function numeralLines(text: string, unicode: boolean): string[] {
-  const glyphs = Array.from(text, (ch) => FONT[ch]).filter((rows) => rows !== undefined);
+  const glyphs = Array.from(text, (ch) => NUMERAL_FONT[ch]).filter((rows) => rows !== undefined);
   const halves = unicode ? HALVES.unicode : HALVES.ascii;
   const lines: string[] = [];
   for (let row = 0; row < 5; row += 2) {
