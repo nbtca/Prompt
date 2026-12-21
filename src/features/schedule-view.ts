@@ -6,7 +6,13 @@ import {
   type Weekday,
 } from '@nbtca/nbtcal/timetable';
 import { renderNextClassBanner, renderTodayTimeline } from './schedule-render.js';
-import { loadCurrentPointer, loadTimetableCache } from './schedule-store.js';
+import {
+  cachedTermKeys,
+  loadCurrentPointer,
+  loadTimetableCache,
+  loadWeekOne,
+} from './schedule-store.js';
+import type { RecapTerm } from './term-recap.js';
 import { sanitizeTimetable } from './timetable-sanitize.js';
 import { termSchedule } from './school-days.js';
 
@@ -18,10 +24,8 @@ export interface CachedSchedule {
   weekOneMonday: string;
 }
 
-function loadCachedTimetable(): CachedSchedule | null {
-  const pointer = loadCurrentPointer();
-  if (!pointer) return null;
-  const value = loadTimetableCache(pointer.termKey);
+function readTimetable(termKey: string): Timetable | null {
+  const value = loadTimetableCache(termKey);
   if (!value || typeof value !== 'object') return null;
   const candidate = value as Partial<Timetable>;
   if (
@@ -35,10 +39,29 @@ function loadCachedTimetable(): CachedSchedule | null {
   }
   const fetchedAt = new Date(candidate.fetchedAt as unknown as string);
   if (Number.isNaN(fetchedAt.getTime())) return null;
-  return {
-    timetable: sanitizeTimetable({ ...candidate, fetchedAt } as Timetable),
-    weekOneMonday: pointer.weekOneMonday,
-  };
+  return sanitizeTimetable({ ...candidate, fetchedAt } as Timetable);
+}
+
+function loadCachedTimetable(): CachedSchedule | null {
+  const pointer = loadCurrentPointer();
+  if (!pointer) return null;
+  const timetable = readTimetable(pointer.termKey);
+  return timetable && { timetable, weekOneMonday: pointer.weekOneMonday };
+}
+
+/** Every timetable saved on this device, each with its week one when one was saved. */
+export function cachedTerms(): RecapTerm[] {
+  const terms: RecapTerm[] = [];
+  for (const key of cachedTermKeys()) {
+    try {
+      const timetable = readTimetable(key);
+      const weekOneMonday = loadWeekOne(key);
+      if (timetable) terms.push({ timetable, ...(weekOneMonday ? { weekOneMonday } : {}) });
+    } catch {
+      // A corrupt cache file only costs that term its place in the recap.
+    }
+  }
+  return terms;
 }
 
 export function peekSchedule(): CachedSchedule | null {

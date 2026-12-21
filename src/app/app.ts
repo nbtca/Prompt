@@ -49,7 +49,12 @@ const CTRL_Z = '\x1a';
 const FOCUS_IN = '\x1b[I';
 const FOCUS_OUT = '\x1b[O';
 
-export async function runApp(): Promise<void> {
+export interface RunAppOptions {
+  /** A tab and intent to open right after start, as if another tab had sent the user there. */
+  open?: { view: ViewId; intent: ViewIntent };
+}
+
+export async function runApp(options: RunAppOptions = {}): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return;
 
   let view: ViewId = 'home';
@@ -667,6 +672,7 @@ export async function runApp(): Promise<void> {
   try {
     enter();
     loadView('home');
+    if (options.open) ctx.navigate(options.open.view, options.open.intent);
     render();
     scheduleClock();
     void startUpdateCheck(

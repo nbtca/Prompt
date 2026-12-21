@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { recapCards, renderRecapCard } from './term-recap-render.js';
+import { recapCards, recapTitle, renderRecapCard } from './term-recap-render.js';
 import { setLanguage } from '../../i18n/index.js';
 import { resetIconCache } from '../../core/icons.js';
 import { stripAnsi } from '../../core/text.js';
@@ -31,6 +31,27 @@ describe('recapCards', () => {
     expect(cards[1]?.detail).toMatch(/No early classes/);
     expect(cards[2]?.lead).toBe('Your fullest day was November 4, with');
     expect(cards.at(-1)?.lead).toMatch(/See you next term/);
+  });
+});
+
+describe('year recap cards', () => {
+  const year = { ...recap, year: { year: 2026, terms: 2 } };
+
+  it('names the year and counts its terms', () => {
+    expect(recapTitle(year)).toBe('2026 in review');
+    expect(recapTitle({ ...year, finished: false })).toBe('2026 so far');
+    expect(recapTitle(recap)).toBe('Term recap');
+    const cards = recapCards(year);
+    expect(cards[0]?.lead).toBe('This year, your timetable held');
+    expect(cards[0]?.detail).toBe('186.5 hours across 11 courses, 16 weeks, and 2 terms.');
+    expect(cards[1]?.detail).toMatch(/No early classes this year/);
+    expect(cards.at(-1)?.lead).toMatch(/Happy new year/);
+  });
+
+  it('says when it could count only the terms saved on this device', () => {
+    const partial = recapCards({ ...year, year: { ...year.year, complete: false } });
+    expect(partial.at(-1)?.detail).toMatch(/saved on this device/);
+    expect(recapCards(year).at(-1)?.detail).toBeUndefined();
   });
 });
 

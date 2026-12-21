@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { campusDateTime, type Timetable, type TimetableMeeting } from '@nbtca/nbtcal/timetable';
-import { termRecap } from './term-recap.js';
+import { recapYear, termRecap, yearRecap, yearRecapSeason } from './term-recap.js';
 
 const meeting = (
   courseName: string,
@@ -74,5 +74,59 @@ describe('termRecap', () => {
   it('returns nothing before the first class ends or when the timetable cannot be scheduled', () => {
     expect(termRecap(timetable, WEEK_ONE, campusDateTime('2026-09-14', '08:30'))).toBeUndefined();
     expect(termRecap(timetable, '2026-09-15', new Date('2026-12-01'))).toBeUndefined();
+  });
+});
+
+describe('yearRecap', () => {
+  const spring: Timetable = { ...timetable, term: { academicYear: '2025', semester: '2' } };
+
+  it('adds up the classes of every term that fall in the year', () => {
+    const recap = yearRecap(
+      [
+        { timetable: spring, weekOneMonday: '2026-03-02' },
+        { timetable, weekOneMonday: WEEK_ONE },
+      ],
+      2026,
+      new Date('2027-01-01T00:00:00Z'),
+      () => 9,
+    );
+    expect(recap).toMatchObject({
+      finished: true,
+      classes: 12,
+      weeks: 4,
+      events: 9,
+      year: { year: 2026, terms: 2 },
+    });
+  });
+
+  it('leaves out classes from other years and terms it cannot schedule', () => {
+    const recap = yearRecap(
+      [
+        { timetable, weekOneMonday: '2025-09-15' },
+        { timetable, weekOneMonday: '2026-09-15' },
+        { timetable, weekOneMonday: WEEK_ONE },
+      ],
+      2026,
+      new Date('2027-01-01T00:00:00Z'),
+    );
+    expect(recap).toMatchObject({ classes: 6, year: { year: 2026, terms: 1 } });
+  });
+
+  it('returns nothing when no class of the year has ended', () => {
+    expect(yearRecap([{ timetable, weekOneMonday: WEEK_ONE }], 2027, new Date())).toBeUndefined();
+  });
+});
+
+describe('recap season', () => {
+  it('looks back on the year before during January', () => {
+    expect(recapYear(new Date(2027, 0, 10))).toBe(2026);
+    expect(recapYear(new Date(2026, 11, 21))).toBe(2026);
+  });
+
+  it('offers the year recap from mid-December through January', () => {
+    expect(yearRecapSeason(new Date(2026, 11, 14))).toBe(false);
+    expect(yearRecapSeason(new Date(2026, 11, 15))).toBe(true);
+    expect(yearRecapSeason(new Date(2027, 0, 31))).toBe(true);
+    expect(yearRecapSeason(new Date(2027, 1, 1))).toBe(false);
   });
 });
