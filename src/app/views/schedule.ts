@@ -75,7 +75,7 @@ import { addLocalDays, parseLocalMonday } from '../../core/calendar-day.js';
 import { StudentRecordsPanel } from './student-records.js';
 import { peekSchedule } from '../../features/schedule-view.js';
 import { termRecap } from '../../features/term-recap.js';
-import { COUNT_UP_MS, recapCards } from './term-recap-render.js';
+import { CARD_MOTION_MS, recapCards } from './term-recap-render.js';
 import { getCapabilities } from '../../core/capabilities.js';
 import type { StudentRecordsKind } from '../../features/student-records-client.js';
 
@@ -601,7 +601,7 @@ export const scheduleView = {
   isBusy(): boolean {
     if (state.mode === 'records') return recordsPanel?.isBusy() ?? false;
     if (state.mode === 'recap' && state.recap && !getCapabilities().reducedMotion) {
-      return Date.now() - state.recap.shownAt < COUNT_UP_MS;
+      return Date.now() - state.recap.shownAt < CARD_MOTION_MS;
     }
     return state.mode === 'loading';
   },

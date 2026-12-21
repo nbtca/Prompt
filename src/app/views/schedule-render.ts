@@ -644,7 +644,7 @@ export function renderSchedule(
       const { recap, cards, index, shownAt } = state.recap;
       const title = recap.finished ? trans.recap.title : trans.recap.titleSoFar;
       const elapsed = getCapabilities().reducedMotion ? Infinity : now.getTime() - shownAt;
-      return renderRecapCard(cards, index, title, elapsed, cols);
+      return renderRecapCard(cards, index, title, elapsed, cols, bodyRows);
     }
     case 'meetingDetail':
       return state.detailMeeting && state.timetable
