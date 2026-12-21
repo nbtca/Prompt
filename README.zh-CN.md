@@ -36,7 +36,7 @@ nbtca
 
 ![完整周课表，今天高亮显示](.github/screenshots/week.webp)
 
-**查课表、考试和成绩**。「课表」标签页可以按列表或完整周表看课。按 `a` 查个人考试安排，按 `c` 查成绩。上次查看之后新出的成绩会显示成 `▒▒▒ new`，打开之后才会显示分数。按 `e` 把课表导出成 `.ics`，任何日历应用都能导入。快到期末时，按 `r` 能看学期回顾。
+**查课表、考试和成绩**。「课表」标签页可以按列表或完整周表看课。按 `a` 查个人考试安排，按 `c` 查成绩。上次查看之后新出的成绩会显示成 `▒▒▒ new`，打开之后才会显示分数。按 `e` 把课表导出成 `.ics`，任何日历应用都能导入。快到期末时，按 `r` 能看学期回顾。按 `y` 能看年度回顾，它把这一年里的各个学期合在一起统计，也可以直接运行 `nbtca recap` 打开。
 
 **跟上社团动态**。「活动」标签页会倒数到下一场活动，还能按周、按月浏览、搜索和查看历史活动，并附有近一年的活跃度热力图。选择「订阅到日历」会订阅 `webcal://ical.nbtca.space`，之后日历应用会自动更新社团日程。
 
@@ -76,6 +76,7 @@ nbtca
 nbtca                                      打开全屏界面
 nbtca today [--json]                       今天还剩的课和活动
 nbtca remind [--before=<分钟>]             上课和活动开始前提醒
+nbtca recap                                打开年度回顾
 nbtca events [--today|--week|--month] [--search=<关键词>] [--json]
 nbtca events --subscribe [--open]          社团日历的订阅地址
 nbtca schedule login|terms|export|logout

@@ -24,24 +24,41 @@ function dayLabel(iso: string): string {
   );
 }
 
+/** The page title for a recap: the term or the calendar year it covers, and whether it is still running. */
+export function recapTitle(recap: TermRecap): string {
+  const trans = t().recap;
+  if (!recap.year) return recap.finished ? trans.title : trans.titleSoFar;
+  return fmt(recap.finished ? trans.yearTitle : trans.yearTitleSoFar, { year: recap.year.year });
+}
+
 export function recapCards(recap: TermRecap): RecapCard[] {
   const trans = t().recap;
+  const year = recap.year;
+  const classesLead = year
+    ? recap.finished
+      ? trans.yearClassesLead
+      : trans.yearClassesLeadSoFar
+    : recap.finished
+      ? trans.classesLead
+      : trans.classesLeadSoFar;
   const cards: RecapCard[] = [
     {
-      lead: recap.finished ? trans.classesLead : trans.classesLeadSoFar,
+      lead: classesLead,
       value: recap.classes,
       unit: trans.classesUnit,
-      detail: fmt(trans.classesDetail, {
+      detail: fmt(year ? trans.yearClassesDetail : trans.classesDetail, {
         hours: recap.hours,
         courses: recap.courses,
         weeks: recap.weeks,
+        ...(year ? { terms: year.terms } : {}),
       }),
     },
     {
       lead: trans.earlyLead,
       value: recap.earlyClasses,
       unit: trans.earlyUnit,
-      detail: recap.earlyClasses > 0 ? trans.earlyDetail : trans.earlyNone,
+      detail:
+        recap.earlyClasses > 0 ? trans.earlyDetail : year ? trans.yearEarlyNone : trans.earlyNone,
     },
   ];
   if (recap.busiestDay) {
@@ -77,7 +94,17 @@ export function recapCards(recap: TermRecap): RecapCard[] {
       detail: trans.eventsDetail,
     });
   }
-  cards.push({ lead: recap.finished ? trans.outro : trans.outroSoFar });
+  const outro = year
+    ? recap.finished
+      ? trans.yearOutro
+      : trans.yearOutroSoFar
+    : recap.finished
+      ? trans.outro
+      : trans.outroSoFar;
+  cards.push({
+    lead: outro,
+    ...(year?.complete === false ? { detail: trans.yearPartial } : {}),
+  });
   return cards;
 }
 

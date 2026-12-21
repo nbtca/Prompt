@@ -39,7 +39,7 @@ import { currentAcademicWindow } from '@nbtca/nbtcal';
 import { currentEvents } from '../../features/calendar-query.js';
 import { emptyStateLines, loadingStateLines } from '../../core/components/empty-state.js';
 import type { Calendar } from '@nbtca/nbtcal';
-import { termRecap } from '../../features/term-recap.js';
+import { recapYear, termRecap, yearRecapSeason } from '../../features/term-recap.js';
 import { animateFor, easeOut } from '../../core/motion.js';
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -55,6 +55,7 @@ export interface HomeData {
   eventsCheckedAt?: Date;
   weekAhead?: { classDays: boolean[]; eventDays?: boolean[] };
   recapReady?: boolean;
+  yearRecapReady?: number;
   shownAt?: number;
 }
 
@@ -247,8 +248,14 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
     lines.push('');
   }
 
-  if (data.recapReady) {
-    const ready = `${type.active(glyph.dot())} ${type.body(trans.recap.homeReady)}`;
+  const readyText =
+    data.yearRecapReady !== undefined
+      ? fmt(trans.recap.yearHomeReady, { year: data.yearRecapReady })
+      : data.recapReady
+        ? trans.recap.homeReady
+        : undefined;
+  if (readyText) {
+    const ready = `${type.active(glyph.dot())} ${type.body(readyText)}`;
     lines.push(...wrappedIndentedLines(ready, cols, (value) => value), '');
   }
 
@@ -427,12 +434,14 @@ export const homeView = {
     if (ctx.signal?.aborted) return;
     const schedule = peekSchedule();
     const weekAhead = schedule ? weekAheadInfo(schedule) : null;
-    const recap = schedule && termRecap(schedule.timetable, schedule.weekOneMonday, new Date());
+    const now = new Date();
+    const recap = schedule && termRecap(schedule.timetable, schedule.weekOneMonday, now);
     data = {
       loading: true,
       shownAt: Date.now(),
       schedule,
       ...(recap && recap.progress >= RECAP_READY_PROGRESS ? { recapReady: true } : {}),
+      ...(schedule && yearRecapSeason(now) ? { yearRecapReady: recapYear(now) } : {}),
       ...(weekAhead ? { weekAhead: { classDays: weekAhead.classDays } } : {}),
     };
     const cached = peekCalendar();

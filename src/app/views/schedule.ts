@@ -73,8 +73,14 @@ import {
 import { sanitizeAcademicTerm, sanitizeTimetable } from '../../features/timetable-sanitize.js';
 import { addLocalDays, parseLocalMonday } from '../../core/calendar-day.js';
 import { StudentRecordsPanel } from './student-records.js';
-import { peekSchedule } from '../../features/schedule-view.js';
-import { termRecap } from '../../features/term-recap.js';
+import { cachedTerms, peekSchedule } from '../../features/schedule-view.js';
+import {
+  recapYear,
+  termRecap,
+  yearRecap,
+  type RecapTerm,
+  type TermRecap,
+} from '../../features/term-recap.js';
 import { CARD_MOTION_MS, recapCards } from './term-recap-render.js';
 import { getCapabilities } from '../../core/capabilities.js';
 import type { StudentRecordsKind } from '../../features/student-records-client.js';
@@ -510,6 +516,85 @@ function openCourse(name: string, ctx: AppContext): void {
   openDetail(meeting, 'hub', ctx);
 }
 
+function countClubEvents(): ((start: Date, end: Date) => number) | undefined {
+  const calendar = peekCalendar();
+  return calendar && ((start, end) => calendar.inRange(start, end).length);
+}
+
+function showRecap(recap: TermRecap): void {
+  delete state.statusMessage;
+  delete state.exportedPath;
+  state = {
+    ...state,
+    mode: 'recap',
+    recap: { recap, cards: recapCards(recap), index: 0, shownAt: Date.now() },
+  };
+}
+
+/** The year's terms that are not saved yet, fetched and saved so the recap can cover the whole year. */
+async function fetchYearTerms(
+  year: number,
+  saved: readonly RecapTerm[],
+  signal: AbortSignal | undefined,
+): Promise<{ terms: RecapTerm[]; complete: boolean }> {
+  if (!client) return { terms: [], complete: false };
+  const have = new Set(saved.map((term) => termKey(term.timetable.term)));
+  const wanted = catalog.filter(
+    (term) => term.academicYear === String(year - 1) || term.academicYear === String(year),
+  );
+  const terms: RecapTerm[] = [];
+  let complete = true;
+  for (const term of wanted) {
+    const key = termKey(term);
+    if (have.has(key)) continue;
+    try {
+      const timetable = sanitizeTimetable(
+        await client.fetchTerm(term, signal === undefined ? {} : { signal }),
+      );
+      saveTimetableCache(key, timetable);
+      const weekOneMonday = loadWeekOne(key);
+      terms.push({ timetable, ...(weekOneMonday ? { weekOneMonday } : {}) });
+    } catch (error) {
+      if (signal?.aborted || isSessionExpired(error)) throw error;
+      complete = false;
+    }
+  }
+  return { terms, complete };
+}
+
+async function openYearRecap(ctx: AppContext, generation = lifecycleGeneration): Promise<void> {
+  const now = new Date();
+  const year = recapYear(now);
+  const saved = cachedTerms();
+  let terms = saved;
+  let complete = false;
+  if (client && catalog.length > 0) {
+    state = { ...state, statusMessage: t().recap.yearLoading };
+    delete state.exportedPath;
+    ctx.rerender();
+    try {
+      const fetched = await fetchYearTerms(year, saved, ctx.signal);
+      terms = [...saved, ...fetched.terms];
+      complete = fetched.complete;
+    } catch (error) {
+      if (!isLifecycleActive(ctx, generation)) return;
+      if (isSessionExpired(error)) {
+        createSessionStore().clear();
+        await releaseSession();
+      }
+    }
+    if (!isLifecycleActive(ctx, generation) || state.mode !== 'hub') return;
+  }
+  const recap = yearRecap(terms, year, now, countClubEvents());
+  if (!recap?.year) {
+    state = { ...state, statusMessage: t().recap.yearEmpty };
+    delete state.exportedPath;
+  } else {
+    showRecap({ ...recap, year: { ...recap.year, complete } });
+  }
+  ctx.rerender();
+}
+
 function startLogin(ctx: AppContext): void {
   pendingRecordsKind = null;
   if (session) void afterAuthenticated(ctx, session, lifecycleGeneration);
@@ -568,6 +653,10 @@ export const scheduleView = {
   enter(intent: ViewIntent, ctx: AppContext): void {
     if (intent.kind === 'login' && state.mode === 'public') startLogin(ctx);
     if (intent.kind === 'course' && state.timetable) openCourse(intent.name, ctx);
+    if (intent.kind === 'yearRecap') {
+      if (state.mode === 'hub' || returnToHub()) void openYearRecap(ctx);
+      else if (state.mode === 'public') startLogin(ctx);
+    }
   },
 
   async dispose(): Promise<void> {
@@ -864,23 +953,17 @@ export const scheduleView = {
           return;
         }
         if (shortcut.key === 'r') {
-          const calendar = peekCalendar();
-          const recap = termRecap(
-            tt,
-            hubWeekOne,
-            new Date(),
-            calendar && ((start, end) => calendar.inRange(start, end).length),
-          );
+          const recap = termRecap(tt, hubWeekOne, new Date(), countClubEvents());
           if (!recap) {
             state = { ...state, statusMessage: t().recap.empty };
             delete state.exportedPath;
             return;
           }
-          state = {
-            ...state,
-            mode: 'recap',
-            recap: { recap, cards: recapCards(recap), index: 0, shownAt: Date.now() },
-          };
+          showRecap(recap);
+          return;
+        }
+        if (shortcut.key === 'y') {
+          void openYearRecap(ctx);
           return;
         }
         if (shortcut.key === 'u') {

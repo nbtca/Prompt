@@ -142,6 +142,8 @@ assert_fails_with docs-arguments 'Unexpected arguments for docs.' node dist/inde
 assert_fails_with url-arguments 'Unexpected arguments for roadmap.' node dist/index.js roadmap extra
 assert_fails_with lang-arguments 'Unexpected arguments for lang.' node dist/index.js lang en extra
 assert_fails_with theme-arguments 'Unexpected arguments for theme.' node dist/index.js theme reset extra
+assert_fails_with recap-arguments 'Unexpected arguments for recap.' node dist/index.js recap extra
+assert_fails_with recap-non-tty 'Interactive mode requires a TTY terminal' node dist/index.js recap
 assert_fails_with update-arguments 'Unexpected arguments for update.' node dist/index.js update extra
 update_down_import='--import=data:text/javascript,globalThis.fetch=async()=>new%20Response(null,{status:503})'
 assert_fails_with update-network 'Could not check for updates' env NODE_OPTIONS="$update_down_import" node dist/index.js update --plain

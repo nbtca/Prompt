@@ -29,7 +29,7 @@ import {
 } from '../../features/schedule-render.js';
 import type { AcademicWindow, OnBreak } from '@nbtca/nbtcal';
 import type { GridCursor } from './schedule-grid-cursor.js';
-import { renderRecapCard, type RecapCard } from './term-recap-render.js';
+import { recapTitle, renderRecapCard, type RecapCard } from './term-recap-render.js';
 import { courseProgress } from '../../features/course-progress.js';
 import { cachedSchoolDays, termSchedule } from '../../features/school-days.js';
 import type { StudentExam } from '@nbtca/nbtcal/academic';
@@ -129,6 +129,7 @@ export function hubShortcuts(tt: Timetable): HubShortcut[] {
     { key: 'w', label: trans.timetable.hubFullGrid },
     { key: 't', label: trans.timetable.hubTermDensity },
     { key: 'r', label: trans.recap.title },
+    { key: 'y', label: trans.recap.yearShortcut },
     { key: 's', label: trans.timetable.hubSwitchTerm },
     { key: 'e', label: trans.timetable.hubExport },
     { key: 'a', label: trans.records.exams },
@@ -642,7 +643,7 @@ export function renderSchedule(
     case 'recap': {
       if (!state.recap) return [hint(trans.timetable.genericError)];
       const { recap, cards, index, shownAt } = state.recap;
-      const title = recap.finished ? trans.recap.title : trans.recap.titleSoFar;
+      const title = recapTitle(recap);
       const elapsed = getCapabilities().reducedMotion ? Infinity : now.getTime() - shownAt;
       return renderRecapCard(cards, index, title, elapsed, cols, bodyRows);
     }

@@ -495,6 +495,19 @@ export interface Translations {
     empty: string;
     footerPage: string;
     homeReady: string;
+    yearTitle: string;
+    yearTitleSoFar: string;
+    yearClassesLead: string;
+    yearClassesLeadSoFar: string;
+    yearClassesDetail: string;
+    yearEarlyNone: string;
+    yearOutro: string;
+    yearOutroSoFar: string;
+    yearPartial: string;
+    yearEmpty: string;
+    yearLoading: string;
+    yearHomeReady: string;
+    yearShortcut: string;
   };
   language: {
     selectLanguage: string;
@@ -550,6 +563,7 @@ export interface Translations {
     cmdTheme: string;
     cmdLang: string;
     cmdUpdate: string;
+    cmdRecap: string;
     cmdSchedule: string;
     flagVersion: string;
     flagHelp: string;

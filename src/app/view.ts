@@ -24,7 +24,8 @@ export type ViewIntent =
   | { kind: 'login' }
   | { kind: 'event'; uid: string; start: number }
   | { kind: 'doc'; path: string }
-  | { kind: 'course'; name: string };
+  | { kind: 'course'; name: string }
+  | { kind: 'yearRecap' };
 
 /** Where the page's data stands, shown at the right end of the footer. */
 export type ViewStatus =

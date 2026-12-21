@@ -1,4 +1,4 @@
-import type { Timetable } from '@nbtca/nbtcal/timetable';
+import type { Timetable, TimetableOccurrence } from '@nbtca/nbtcal/timetable';
 import { termSchedule } from './school-days.js';
 
 const EARLY_START = '08:30';
@@ -16,7 +16,26 @@ export interface TermRecap {
   favoriteRoom?: { name: string; visits: number };
   progress: number;
   events?: number;
+  /** Set for a calendar-year recap, with how many terms it drew from. */
+  year?: { year: number; terms: number; complete?: boolean };
 }
+
+/** The calendar year a recap opened now looks back on: January still belongs to the year before. */
+export function recapYear(now: Date): number {
+  return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+}
+
+/** From mid-December through January, when the home page offers the year recap. */
+export function yearRecapSeason(now: Date): boolean {
+  return now.getMonth() === 0 || (now.getMonth() === 11 && now.getDate() >= 15);
+}
+
+export interface RecapTerm {
+  timetable: Timetable;
+  weekOneMonday?: string;
+}
+
+type EventCounter = (start: Date, end: Date) => number;
 
 function mostCommon<K>(counts: Map<K, number>): [K, number] | undefined {
   let best: [K, number] | undefined;
@@ -28,29 +47,37 @@ function add<K>(counts: Map<K, number>, key: K, amount = 1): void {
   counts.set(key, (counts.get(key) ?? 0) + amount);
 }
 
+const DAY_MS = 86_400_000;
+
+// Teaching week numbers restart every term, so a year counts weeks by the Monday they start on.
+function mondayOf(o: TimetableOccurrence): number {
+  const day = Date.parse(`${o.date}T00:00:00Z`);
+  return day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
+}
+
 const hoursOf = (minutes: number) => Math.round(minutes / 6) / 10;
 
-/** Counts only classes that have ended by `now`, and only club events between the first and last of them. */
-export function termRecap(
-  timetable: Timetable,
-  weekOneMonday: string,
-  now: Date,
-  countEvents?: (start: Date, end: Date) => number,
-): TermRecap | undefined {
-  let occurrences;
+function occurrencesOf(term: RecapTerm): TimetableOccurrence[] | undefined {
   try {
-    occurrences = termSchedule(timetable, weekOneMonday).occurrences();
+    return termSchedule(term.timetable, term.weekOneMonday).occurrences();
   } catch {
     return undefined;
   }
-  const held = occurrences.filter((o) => o.end.getTime() <= now.getTime());
+}
+
+function summarize(
+  all: readonly TimetableOccurrence[],
+  now: Date,
+  countEvents?: EventCounter,
+): TermRecap | undefined {
+  const held = all.filter((o) => o.end.getTime() <= now.getTime());
   const first = held[0];
   const last = held.at(-1);
   if (!first || !last) return undefined;
 
   const minutesByCourse = new Map<string, number>();
   const visitsByRoom = new Map<string, number>();
-  const byDate = new Map<string, typeof held>();
+  const byDate = new Map<string, TimetableOccurrence[]>();
   let minutes = 0;
   let earlyClasses = 0;
   for (const o of held) {
@@ -74,16 +101,51 @@ export function termRecap(
   const top = mostCommon(minutesByCourse);
   const room = mostCommon(visitsByRoom);
   return {
-    finished: held.length === occurrences.length,
-    progress: held.length / occurrences.length,
+    finished: held.length === all.length,
+    progress: held.length / all.length,
     classes: held.length,
     hours: hoursOf(minutes),
     courses: minutesByCourse.size,
-    weeks: new Set(held.map((o) => o.week)).size,
+    weeks: new Set(held.map(mondayOf)).size,
     earlyClasses,
     ...(busiestDay ? { busiestDay } : {}),
     ...(top ? { topCourse: { name: top[0], hours: hoursOf(top[1]) } } : {}),
     ...(room ? { favoriteRoom: { name: room[0], visits: room[1] } } : {}),
     ...(countEvents ? { events: countEvents(first.start, last.end) } : {}),
   };
+}
+
+/** Counts only classes that have ended by `now`, and only club events between the first and last of them. */
+export function termRecap(
+  timetable: Timetable,
+  weekOneMonday: string,
+  now: Date,
+  countEvents?: EventCounter,
+): TermRecap | undefined {
+  const all = occurrencesOf({ timetable, weekOneMonday });
+  return all && summarize(all, now, countEvents);
+}
+
+/**
+ * The classes of every given term that fall in the calendar year, counted as one recap. Terms that
+ * cannot be scheduled are left out; undefined when no class of the year has ended by `now`.
+ */
+export function yearRecap(
+  terms: readonly RecapTerm[],
+  year: number,
+  now: Date,
+  countEvents?: EventCounter,
+): TermRecap | undefined {
+  const prefix = `${year}-`;
+  let used = 0;
+  const all: TimetableOccurrence[] = [];
+  for (const term of terms) {
+    const inYear = (occurrencesOf(term) ?? []).filter((o) => o.date.startsWith(prefix));
+    if (inYear.length === 0) continue;
+    used += 1;
+    all.push(...inYear);
+  }
+  all.sort((a, b) => a.start.getTime() - b.start.getTime());
+  const recap = summarize(all, now, countEvents);
+  return recap && { ...recap, year: { year, terms: used } };
 }

@@ -43,8 +43,10 @@ and the next club events. `nbtca today` prints the same list in the shell, and
 **Read your timetable, exams, and grades.** The Schedule tab shows the week as
 a list or a full grid. Press `a` for exam arrangements and `c` for grades. A
 grade published since your last look stays hidden as `▒▒▒ new` until you open
-it. Press `e` to export the timetable as `.ics` for any calendar app, and `r` for
-a term recap near the end of term.
+it. Press `e` to export the timetable as `.ics` for any calendar app, `r` for
+a term recap near the end of term, and `y` for a year in review that adds up
+every term of the calendar year. `nbtca recap` opens the year in review
+directly.
 
 **Follow the club.** Events counts down to the next event and has week, month,
 search, and history views, plus a one-year activity heatmap. Choose 订阅到日历
@@ -95,6 +97,7 @@ Every command reads cached data when it can, so most of them work offline.
 nbtca                                      open the full-screen client
 nbtca today [--json]                       classes and events left today
 nbtca remind [--before=<minutes>]          remind before each class and event
+nbtca recap                                open the year in review
 nbtca events [--today|--week|--month] [--search=<q>] [--json]
 nbtca events --subscribe [--open]          the club calendar subscription URL
 nbtca schedule login|terms|export|logout

@@ -151,6 +151,23 @@ describe('renderHome (schedule-first dashboard)', () => {
     expect(render(false)).not.toContain('term recap');
   });
 
+  it('points to the year recap in its season instead of the term recap', () => {
+    const out = stripAnsi(
+      renderHome(
+        {
+          schedule: scheduleWith(),
+          eventLines: [],
+          loading: false,
+          recapReady: true,
+          yearRecapReady: 2026,
+        },
+        noon,
+      ).join('\n'),
+    );
+    expect(out).toContain('Your 2026 in review is ready. Press y on the Schedule tab');
+    expect(out).not.toContain('term recap');
+  });
+
   it('asks to log in instead of showing empty class panels when there is no timetable', () => {
     const trans = t();
     const lines = renderHome(

@@ -269,6 +269,7 @@ function printHelp(): void {
   console.log(`  theme          ${c.cmdTheme}`);
   console.log(`  lang <zh|en>   ${c.cmdLang}`);
   console.log(`  update         ${c.cmdUpdate}`);
+  console.log(`  recap          ${c.cmdRecap}`);
   console.log();
   console.log(c.flags);
   console.log(`  --version          ${c.flagVersion}`);
@@ -594,6 +595,17 @@ async function runCommandMode(argv: string[]): Promise<void> {
     if (result.message) {
       console.log(chalk.green(`${pickIcon('✓', 'OK')}: ${result.message}`));
     }
+    return;
+  }
+
+  if (command === 'recap') {
+    rejectUnexpectedArguments(command, args);
+    if (!hasInteractiveTerminal()) {
+      console.error(chalk.red(t().cli.requiresTty));
+      process.exitCode = 1;
+      return;
+    }
+    await main({ skipLogo: true, open: { view: 'schedule', intent: { kind: 'yearRecap' } } });
     return;
   }
 

@@ -11,6 +11,7 @@ import {
   saveCurrentPointer,
   loadCurrentPointer,
   clearScheduleCache,
+  cachedTermKeys,
 } from './schedule-store.js';
 
 describe('schedule-store', () => {
@@ -23,6 +24,19 @@ describe('schedule-store', () => {
       saveWeekOne('2026-3', '2026-09-07', dir);
       expect(loadWeekOne('2026-3', dir)).toBe('2026-09-07');
       expect(loadWeekOne('2025-1', dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('lists the terms with a cached timetable and skips other files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sched-'));
+    try {
+      saveTimetableCache('2025-12', {}, dir);
+      saveTimetableCache('2026-3', {}, dir);
+      writeFileSync(join(dir, 'timetable-bad key.json'), '{}');
+      writeFileSync(join(dir, 'current-term.json'), '{}');
+      expect(cachedTermKeys(dir).sort()).toEqual(['2025-12', '2026-3']);
+      expect(cachedTermKeys(join(dir, 'missing'))).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

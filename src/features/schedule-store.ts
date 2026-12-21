@@ -82,6 +82,18 @@ export function loadTimetableCache(termKey: string, dir?: string): unknown {
   return readJson(cachePath(termKey, dir ?? getStateDir()));
 }
 
+/** Term keys with a cached timetable, in no particular order. */
+export function cachedTermKeys(dir?: string): string[] {
+  try {
+    return fs
+      .readdirSync(dir ?? getStateDir())
+      .map((file) => /^timetable-(.+)\.json$/.exec(file)?.[1])
+      .filter((key): key is string => key !== undefined && TERM_KEY_RE.test(key));
+  } catch {
+    return [];
+  }
+}
+
 interface CurrentPointer {
   termKey: string;
   weekOneMonday: string;
