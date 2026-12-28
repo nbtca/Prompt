@@ -368,7 +368,8 @@ export interface Translations {
     termDensityEmpty: string;
     exportSaved: string;
     termPreviewWeek: string;
-    hubFullGrid: string;
+    hubBrowseWeeks: string;
+    hubMore: string;
     detailTime: string;
     detailLocation: string;
     detailTeacher: string;

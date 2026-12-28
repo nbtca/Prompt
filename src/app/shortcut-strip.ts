@@ -5,11 +5,10 @@ import { lineBudget } from '../features/schedule-render.js';
 export interface HubShortcut {
   key: string;
   label: string;
-  showKey?: boolean;
   warn?: boolean;
 }
 
-/** Page actions as `[key] label`, wrapped to the page width; compact mode keeps the keys alone. */
+/** Page actions as `[key] label`, wrapped to the page width. Compact mode, or a label wider than the page, leaves the key alone. */
 export function renderShortcutLines(
   shortcuts: readonly HubShortcut[],
   cols: number,
@@ -17,13 +16,9 @@ export function renderShortcutLines(
 ): string[] {
   const available = Math.max(1, lineBudget(cols) - visualWidth(space.indent));
   const parts = shortcuts.map((shortcut) => {
-    const text = compact
-      ? shortcut.showKey === false
-        ? `[${shortcut.key}] ${shortcut.label}`
-        : `[${shortcut.key}]`
-      : shortcut.showKey === false
-        ? `[${shortcut.label}]`
-        : `[${shortcut.key}] ${shortcut.label}`;
+    const key = `[${shortcut.key}]`;
+    const labelled = `${key} ${shortcut.label}`;
+    const text = compact || visualWidth(labelled) > available ? key : labelled;
     return shortcut.warn ? c.warn(text) : type.hint(text);
   });
   const lines: string[] = [];

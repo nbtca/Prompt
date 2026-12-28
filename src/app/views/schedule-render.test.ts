@@ -4,6 +4,7 @@ import {
   examFor,
   renderSchedule,
   hubShortcuts,
+  moreShortcuts,
   type ScheduleViewState,
 } from './schedule-render.js';
 import { ListField } from '../fields/list-field.js';
@@ -171,7 +172,7 @@ describe('renderSchedule', () => {
       ).join('\n'),
     );
     expect(out).toContain('Math');
-    expect(out).toContain('⚠ 1');
+    expect(out).toContain('[u] ⚠ Needs attention 1');
   });
 
   it('keeps the hub usable when an incomplete period table cannot produce occurrences', () => {
@@ -219,11 +220,9 @@ describe('renderSchedule', () => {
         campusDateTime('2026-09-07', '07:00'),
       ).join('\n'),
     );
-    expect(out).toContain('[w] Full grid');
-    expect(out).toContain('[t] Term density');
-    expect(out).toContain('[s] Switch term');
-    expect(out).toContain('[e] Export .ics');
-    expect(out).toContain('[x] Log out');
+    expect(out).toContain('[w] Browse weeks');
+    expect(out).toContain('[m] More');
+    expect(out).not.toContain('Log out');
   });
 
   it('wraps hub status feedback and keeps it in the height budget', () => {
@@ -406,7 +405,7 @@ describe('renderSchedule', () => {
       );
       expect(out).toContain('Physics'); // only the full grid places period-3 courses distinctly
       expect(out).toContain('19:00'); // busyTimetable's 12-period table starts period 12 at 19:00
-      expect(out).toContain('Log out'); // shortcut bar still rendered underneath
+      expect(out).toContain('[m] More'); // shortcut bar still rendered underneath
     });
 
     it('falls back to the single-day view on a short terminal', () => {
@@ -491,7 +490,29 @@ describe('renderSchedule', () => {
       expect(lines.some((line) => line.trimStart().startsWith('←'))).toBe(false);
     });
 
-    it('hides [w] while the hub already shows the whole week grid', () => {
+    it('shows the class under the cursor beside the week from 100 columns up', () => {
+      const render = (cols: number, weekday: 1 | 7): string[] =>
+        renderSchedule(
+          {
+            mode: 'hub',
+            key: '2026-3',
+            weekOne: '2026-09-07',
+            timetable: busyTimetable,
+            gridCursor: { weekday, period: 1 },
+          },
+          campusDateTime('2026-09-07', '07:00'),
+          25,
+          cols,
+        ).map(stripAnsi);
+
+      const wide = render(100, 1);
+      expect(wide.some((line) => /│ +Time +Mon 08:00/.test(line))).toBe(true);
+      expect(wide.every((line) => visualWidth(line) <= 100)).toBe(true);
+      expect(render(100, 7)).toHaveLength(wide.length);
+      expect(render(99, 1).join('\n')).not.toContain('│');
+    });
+
+    it('offers the other weeks beside the grid of this week too', () => {
       const render = (rows: number, cols: number): string =>
         stripAnsi(
           renderSchedule(
@@ -503,7 +524,7 @@ describe('renderSchedule', () => {
         );
 
       expect(render(45, 120)).toMatch(/19:00.19:45/);
-      expect(render(45, 120)).not.toContain('[w]');
+      expect(render(45, 120)).toContain('[w]');
       expect(render(25, 100)).toContain('[w]');
     });
 
@@ -553,16 +574,15 @@ describe('renderSchedule', () => {
         19,
         40,
       );
-      const shortcutLines = lines.filter((line) => /\[(?:w|t|s|e|x)\]/.test(stripAnsi(line)));
+      const shortcutLines = lines.filter((line) => /\[(?:w|a|c|u|m)\]/.test(stripAnsi(line)));
       const text = stripAnsi(shortcutLines.join('\n'));
 
       expect(shortcutLines.length).toBeGreaterThan(1);
       expect(shortcutLines.every((line) => visualWidth(line) <= 40)).toBe(true);
-      expect(text).toContain('Full grid');
-      expect(text).toContain('Term density');
-      expect(text).toContain('Switch term');
-      expect(text).toContain('Export .ics');
-      expect(text).toContain('Log out');
+      expect(text).toContain('Browse weeks');
+      expect(text).toContain('Grades');
+      expect(text).toContain('Needs attention');
+      expect(text).toContain('More');
     });
 
     it('keeps shortcut keys inside the frame in a 40x12 terminal', () => {
@@ -574,10 +594,10 @@ describe('renderSchedule', () => {
       );
       const text = stripAnsi(lines.join('\n'));
 
-      const shortcutLines = lines.filter((line) => /\[(?:w|t|s|e|x)\]/.test(stripAnsi(line)));
+      const shortcutLines = lines.filter((line) => /\[(?:w|a|c|u|m)\]/.test(stripAnsi(line)));
       expect(lines.length).toBeLessThanOrEqual(7);
       expect(shortcutLines.every((line) => visualWidth(line) <= 37)).toBe(true);
-      for (const key of ['w', 't', 's', 'e', 'a', 'c', 'u', 'x']) {
+      for (const key of ['w', 'a', 'c', 'u', 'm']) {
         expect(text).toContain(`[${key}]`);
       }
     });
@@ -597,7 +617,7 @@ describe('renderSchedule', () => {
       const visible = stripAnsi(lines.slice(0, 5).join('\n'));
 
       expect(lines.length).toBeLessThanOrEqual(5);
-      for (const key of ['w', 't', 's', 'e', 'u', 'x']) expect(visible).toContain(`[${key}]`);
+      for (const key of ['w', 'a', 'c', 'u', 'm']) expect(visible).toContain(`[${key}]`);
     });
 
     it('keeps a late-week cursor visible in the narrow hub switcher', () => {
@@ -941,12 +961,12 @@ describe('hubShortcuts', () => {
     const unresolved = shortcuts.find((s) => s.key === 'u');
     expect(unresolved).toBeDefined();
     expect(unresolved?.label).toContain('1');
-    expect(unresolved?.showKey).toBe(false);
   });
 
-  it('always includes the full-grid, term-density, recaps, switch-term, export, and logout shortcuts', () => {
+  it('names the everyday actions and leaves the others to the More page', () => {
     const shortcuts = hubShortcuts({ ...baseTimetable, unresolvedItems: [] });
-    expect(shortcuts.map((s) => s.key)).toEqual(['w', 't', 'r', 'y', 's', 'e', 'a', 'c', 'x']);
+    expect(shortcuts.map((s) => s.key)).toEqual(['w', 'a', 'c', 'm']);
+    expect(moreShortcuts().map((s) => s.key)).toEqual(['r', 'y', 't', 'e', 's', 'x']);
   });
 });
 

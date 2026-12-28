@@ -239,7 +239,7 @@ describe('scheduleView.load() with an expired session', () => {
     expect(sessionStoreClear).toHaveBeenCalled();
     expect(scheduleView.capturesInput()).toBe(false);
     const out = stripAnsi(scheduleView.render(ctx).join('\n'));
-    expect(out).toContain(t().timetable.hubLogout); // shortcut bar's own "Log out" -- the hub's always-present anchor
+    expect(out).toContain(`[m] ${t().timetable.hubMore}`); // the hub's always-present anchor
   });
 
   it('does not offer move or open actions on an error screen', async () => {
@@ -410,7 +410,7 @@ describe('scheduleView — hub navigation', () => {
 
     expect(scheduleView.handleBack(ctx)).toBe(true);
     out = stripAnsi(scheduleView.render(ctx).join('\n'));
-    expect(out).toContain(t().timetable.hubLogout);
+    expect(out).toContain(`[m] ${t().timetable.hubMore}`);
   });
 
   it('navigates into the standalone week grid via the "w" shortcut and back to the hub on any key', async () => {
@@ -421,7 +421,7 @@ describe('scheduleView — hub navigation', () => {
 
     scheduleView.handleKey('z', ctx); // any key returns
     out = stripAnsi(scheduleView.render(ctx).join('\n'));
-    expect(out).toContain(t().timetable.hubLogout);
+    expect(out).toContain(`[m] ${t().timetable.hubMore}`);
   });
 
   it('turns to the next week past Sunday, back past Monday, and home with "t"', async () => {
@@ -461,7 +461,7 @@ describe('scheduleView — hub navigation', () => {
     scheduleView.handleKey('\r', ctx);
     const out = stripAnsi(scheduleView.render(ctx).join('\n'));
     expect(out).toContain(t().timetable.hubWeek);
-    expect(out).not.toContain(t().timetable.hubLogout);
+    expect(out).not.toContain(`[m] ${t().timetable.hubMore}`);
   });
 
   it('opens a meeting detail card on Enter when the cursor cell has a class, and returns to the hub on any key', async () => {
@@ -488,14 +488,14 @@ describe('scheduleView — hub navigation', () => {
 
     scheduleView.handleKey('z', ctx);
     const back = stripAnsi(scheduleView.render(ctx).join('\n'));
-    expect(back).toContain(t().timetable.hubLogout);
+    expect(back).toContain(`[m] ${t().timetable.hubMore}`);
   });
 
   it('does not open a detail card on Enter when the cursor cell is empty', async () => {
     const ctx = await loadIntoHub();
     scheduleView.handleKey('\r', ctx);
     const out = stripAnsi(scheduleView.render(ctx).join('\n'));
-    expect(out).toContain(t().timetable.hubLogout); // stayed on hub, not meetingDetail
+    expect(out).toContain(`[m] ${t().timetable.hubMore}`); // stayed on hub, not meetingDetail
   });
 
   it('moves the grid cursor right with ArrowRight and does not wrap past Sunday', async () => {
@@ -503,7 +503,7 @@ describe('scheduleView — hub navigation', () => {
     for (let i = 0; i < 10; i++) scheduleView.handleKey('\x1b[C', ctx);
     scheduleView.handleKey('\r', ctx);
     const out = stripAnsi(scheduleView.render(ctx).join('\n'));
-    expect(out).toContain(t().timetable.hubLogout);
+    expect(out).toContain(`[m] ${t().timetable.hubMore}`);
   });
 
   it('starts on the next class, and the arrows go from class to class across free days', async () => {
@@ -543,6 +543,34 @@ describe('scheduleView — hub navigation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('lists the occasional actions behind "m", and runs them by Enter or by their key', async () => {
+    const ctx = await loadIntoHub();
+    scheduleView.handleKey('m', ctx);
+    const out = stripAnsi(scheduleView.render(ctx).join('\n'));
+    expect(out).toContain(t().timetable.hubSwitchTerm);
+    expect(out).toContain(t().timetable.hubExport);
+    expect(out).toContain(t().timetable.hubLogout);
+
+    scheduleView.handleKey('t', ctx);
+    expect(scheduleView.page()).toBe('termDensity|');
+    expect(scheduleView.handleBack(ctx)).toBe(true);
+
+    scheduleView.handleKey('m', ctx);
+    scheduleView.handleKey('\x1b[B', ctx);
+    scheduleView.handleKey('\x1b[B', ctx);
+    scheduleView.handleKey('\r', ctx);
+    expect(scheduleView.page()).toBe('termDensity|');
+    expect(scheduleView.handleBack(ctx)).toBe(true);
+    expect(scheduleView.page()).toBe('hub|');
+  });
+
+  it('goes back from the list of occasional actions without running one', async () => {
+    const ctx = await loadIntoHub();
+    scheduleView.handleKey('m', ctx);
+    expect(scheduleView.handleBack(ctx)).toBe(true);
+    expect(scheduleView.page()).toBe('hub|');
   });
 
   it('logs out via the "x" shortcut', async () => {
@@ -630,7 +658,7 @@ describe('scheduleView — hub navigation', () => {
     expect(writePrivateIcsMock).toHaveBeenCalledWith('timetable-2026-3.ics', expect.any(String));
     expect(status).toHaveLength(1);
     expect(status[0]).toMatch(/timetable-2026-3\.ics$/);
-    expect(lines.join('\n')).toContain(t().timetable.hubLogout);
+    expect(lines.join('\n')).toContain(`[m] ${t().timetable.hubMore}`);
   });
 
   it('lists the day-switching arrows in the ? key list', async () => {
@@ -710,7 +738,7 @@ describe('scheduleView — hub navigation', () => {
         scheduleView.handleKey('\x1b[B', ctx);
       }).not.toThrow();
       const out = stripAnsi(scheduleView.render(ctx).join('\n'));
-      expect(out).toContain(t().timetable.hubLogout); // stayed on hub
+      expect(out).toContain(`[m] ${t().timetable.hubMore}`); // stayed on hub
     });
 
     it('still reaches the standalone full-grid mode via the "w" shortcut even when the inline single-day view is showing', async () => {
