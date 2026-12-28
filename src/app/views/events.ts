@@ -241,9 +241,17 @@ export const eventsView = {
 
   async load(ctx: AppContext): Promise<void> {
     if (ctx.signal?.aborted) return;
-    state = { mode: 'loading' };
     hubField = undefined;
     hubValues = [];
+    const saved = peekCalendar();
+    if (saved) {
+      calendar = saved;
+      stale = false;
+      staleSince = undefined;
+      goToHub();
+    } else {
+      state = { mode: 'loading' };
+    }
     ctx.rerender();
     try {
       const loaded = await loadCalendarOrCache(ctx.signal);
@@ -251,7 +259,7 @@ export const eventsView = {
       calendar = loaded.calendar;
       stale = loaded.stale;
       staleSince = stale ? calendarCheckedAt() : undefined;
-      goToHub();
+      if (state.mode === 'loading' || (state.mode === 'hub' && calendar !== saved)) goToHub();
     } catch {
       if (ctx.signal?.aborted) return;
       state = {
@@ -311,15 +319,16 @@ export const eventsView = {
     return source ? { calendar: source } : {};
   },
 
-  enter(intent: ViewIntent): void {
-    if (intent.kind !== 'event' || !calendar) return;
+  enter(intent: ViewIntent): boolean {
+    if (intent.kind !== 'event' || !calendar || state.mode === 'loading') return false;
     const at = new Date(intent.start);
     const match = calendar
       .inRange(new Date(intent.start - 1), new Date(intent.start + 1))
       .find((event) => event.uid === intent.uid && event.start.getTime() === at.getTime());
-    if (!match) return;
+    if (!match) return false;
     if (state.mode !== 'hub') goToHub();
     showDetail(match);
+    return true;
   },
 
   shortcuts(): readonly { key: string; label: string }[] {

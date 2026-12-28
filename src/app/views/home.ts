@@ -28,7 +28,7 @@ import {
   calendarCheckedAt,
 } from '../../features/calendar.js';
 import { formatClassCountdown } from '../../features/schedule-render.js';
-import type { View, AppContext, ViewStatus } from '../view.js';
+import type { View, AppContext, ViewStatus, ViewIntent } from '../view.js';
 import type { AmbientSpec } from '../ambient.js';
 import { offlineNotice, passiveFooterHint } from '../chrome.js';
 import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
@@ -47,6 +47,8 @@ export interface HomeData {
   nextBreak?: { title: string; days: number };
   schedule?: CachedSchedule | null;
   eventLines?: string[];
+  /** What each of `eventLines` opens, with the line as it looks under the cursor. */
+  eventRows?: { event: { uid: string; start: Date }; selectedLine: string }[];
   nextEvent?: Event;
   eventsLoadFailed?: boolean;
   eventsCheckedAt?: Date;
@@ -104,7 +106,7 @@ function agendaRows(rows: readonly Row[], terminalCols: number): string[] {
   });
 }
 
-function agendaRow(item: AgendaItem, now: Date, lead: boolean, next: boolean): Row {
+function agendaRow(item: AgendaItem, now: Date, selected: boolean, next: boolean): Row {
   const trans = t();
   const isEvent = item.kind === 'event';
   const live = !item.allDay && item.start <= now;
@@ -120,21 +122,58 @@ function agendaRow(item: AgendaItem, now: Date, lead: boolean, next: boolean): R
         : '';
   const eventMark = isEvent ? c.success(pickIcon('◆', '*')) : ' ';
   return {
-    mark: lead ? type.active(glyph.cursor()) : eventMark,
+    mark: selected ? type.active(glyph.cursor()) : eventMark,
     when: item.allDay ? trans.today.allDay : campusClock(item.start),
     title: item.title,
     place: item.location ?? '',
     note,
-    style: lead ? type.active : type.body,
+    style: selected ? type.active : type.body,
   };
 }
 
-function todayRows(items: readonly AgendaItem[], now: Date): Row[] {
-  const timed = items.filter((item) => !item.allDay);
-  const next = timed.find((item) => item.start > now);
-  const live = timed.filter((item) => item.start <= now);
-  const leads = live.length > 0 ? live : [next];
-  return items.map((item) => agendaRow(item, now, leads.includes(item), item === next));
+/** A row the cursor can stop on, at its line in the body. */
+interface HomeRow {
+  key: string;
+  line: number;
+  intent: ViewIntent;
+}
+
+interface HomeLayout {
+  lines: string[];
+  rows: HomeRow[];
+  /** The key of the row under the cursor. */
+  selected?: string;
+}
+
+type Panel = 'today' | 'tomorrow' | 'later';
+
+/** A long event is listed today and tomorrow, so the key names the panel too. */
+const rowKey = (panel: Panel, id: string, start: Date): string =>
+  `${panel}|${start.getTime()}|${id}`;
+
+function agendaTarget(
+  panel: Panel,
+  item: AgendaItem,
+): { key: string; intent: ViewIntent } | undefined {
+  if (item.meeting) {
+    return {
+      key: rowKey(panel, item.meeting.courseName, item.start),
+      intent: { kind: 'class', meeting: item.meeting },
+    };
+  }
+  return item.uid === undefined
+    ? undefined
+    : eventTarget(panel, { uid: item.uid, start: item.start });
+}
+
+function eventTarget(
+  panel: Panel,
+  event: { uid: string; start: Date },
+): { key: string; intent: ViewIntent } {
+  return {
+    key: rowKey(panel, event.uid, event.start),
+    intent: { kind: 'event', uid: event.uid, start: event.start.getTime() },
+  };
 }
 
 function tomorrowOf(now: Date): Date {
@@ -169,7 +208,21 @@ export function homeStatusLine(data: HomeData, now: Date): string {
 }
 
 export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80): string[] {
+  return layoutHome(data, now, bodyRows, cols).lines;
+}
+
+/** Home's lines and the rows the cursor can stop on; it starts on the class or event that leads the day. */
+export function layoutHome(
+  data: HomeData,
+  now: Date,
+  bodyRows = 100,
+  cols = 80,
+  cursor?: string,
+): HomeLayout {
   const trans = t();
+  const stops: HomeRow[] = [];
+  const eventTargets = (data.eventRows ?? []).map(({ event }) => eventTarget('later', event));
+  let selected = eventTargets.find((target) => target.key === cursor)?.key;
   const eventsStale = data.eventsLoadFailed === true && (data.eventLines?.length ?? 0) > 0;
   const lines: string[] = eventsStale ? offlineNotice(cols, data.eventsCheckedAt) : [];
   if (bodyRows >= GREETING_MIN_ROWS) {
@@ -210,24 +263,45 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
     lines.push(...panelHeading(todayHeading, cols));
     const today = todayAgenda(schedule, data.calendar, now);
     const tomorrow = todayAgenda(schedule, data.calendar, tomorrowOf(now));
+    const empty = isRestDay(schedule, now) ? trans.timetable.noClassToday : trans.today.empty;
+    const emptyLines = today.length > 0 ? [] : wrappedIndentedLines(empty, cols, type.hint);
+    const tomorrowHeading = panelHeading(trans.timetable.detailTomorrow, cols);
+    const todayEnd = lines.length + today.length + emptyLines.length + 1;
+    const tomorrowRows = tomorrowHeading.length + tomorrow.length + 1;
+    const showsTomorrow =
+      tomorrow.length > 0 && todayEnd + tomorrowRows + MIN_EVENT_ROWS <= bodyRows;
+
+    const timed = today.filter((item) => !item.allDay);
+    const next = timed.find((item) => item.start > now);
+    const lead = timed.find((item) => item.start <= now) ?? next ?? today[0];
+    const items = [
+      ...today.map((item) => ({ item, target: agendaTarget('today', item) })),
+      ...tomorrow.map((item) => ({ item, target: agendaTarget('tomorrow', item) })),
+    ];
+    const visible = showsTomorrow ? items : items.slice(0, today.length);
+    selected ??= (
+      visible.find(({ target }) => target?.key === cursor) ??
+      visible.find(({ item }) => item === lead) ??
+      visible[0]
+    )?.target?.key;
     const rows = agendaRows(
-      [...todayRows(today, now), ...tomorrow.map((item) => agendaRow(item, now, false, false))],
+      items.map(({ item, target }) =>
+        agendaRow(item, now, target !== undefined && target.key === selected, item === next),
+      ),
       cols,
     );
-    if (today.length > 0) {
-      lines.push(...rows.slice(0, today.length));
-    } else {
-      const empty = isRestDay(schedule, now) ? trans.timetable.noClassToday : trans.today.empty;
-      lines.push(...wrappedIndentedLines(empty, cols, type.hint));
-    }
-    lines.push('');
-
-    const tomorrowLines =
-      tomorrow.length > 0
-        ? [...panelHeading(trans.timetable.detailTomorrow, cols), ...rows.slice(today.length), '']
-        : [];
-    if (lines.length + tomorrowLines.length + MIN_EVENT_ROWS <= bodyRows) {
-      lines.push(...tomorrowLines);
+    const pushRows = (from: number, to: number): void => {
+      items.slice(from, to).forEach(({ target }, index) => {
+        if (target) stops.push({ ...target, line: lines.length + index });
+      });
+      lines.push(...rows.slice(from, to));
+    };
+    pushRows(0, today.length);
+    lines.push(...emptyLines, '');
+    if (showsTomorrow) {
+      lines.push(...tomorrowHeading);
+      pushRows(today.length, items.length);
+      lines.push('');
     }
 
     agendaHasEvents = [...today, ...tomorrow].some((item) => item.kind === 'event');
@@ -257,6 +331,12 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
       ]
     : [];
 
+  const finish = (): HomeLayout => ({
+    lines: [...lines, ...ready],
+    rows: stops,
+    ...(selected === undefined ? {} : { selected }),
+  });
+
   const unresolvedCount = data.schedule?.timetable.unresolvedItems.length ?? 0;
   if (unresolvedCount > 0) {
     lines.push(
@@ -271,7 +351,7 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
 
   if (agendaHasEvents && data.eventLines?.length === 0) {
     if (lines.at(-1) === '') lines.pop();
-    return [...lines, ...ready];
+    return finish();
   }
 
   const eventsHeading = panelHeading(trans.menu.events, cols);
@@ -293,7 +373,14 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
     const remaining = Number.isFinite(bodyRows)
       ? Math.max(0, Math.floor(bodyRows) - lines.length - ready.length)
       : Number.POSITIVE_INFINITY;
-    const rendered = data.eventLines.map((line) => wrappedRenderedLines(line, cols));
+    if (data.schedule) selected ??= eventTargets[0]?.key;
+    const rendered = data.eventLines.map((line, index) => {
+      const lit = selected !== undefined && eventTargets[index]?.key === selected;
+      return wrappedRenderedLines(
+        lit ? (data.eventRows?.[index]?.selectedLine ?? line) : line,
+        cols,
+      );
+    });
     const moreLine = (shown: number): string[] =>
       shown < rendered.length
         ? wrappedIndentedLines(
@@ -312,7 +399,12 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
       shown += 1;
     }
     if (shown === 0) shown = 1;
-    lines.push(...rendered.slice(0, shown).flat(), ...moreLine(shown));
+    rendered.slice(0, shown).forEach((group, index) => {
+      const target = eventTargets[index];
+      if (target) stops.push({ ...target, line: lines.length });
+      lines.push(...group);
+    });
+    lines.push(...moreLine(shown));
   } else if (data.loading) {
     lines.push(...loadingStateLines(trans.common.loading, cols, bodyRows - lines.length));
   } else if (data.eventsLoadFailed) {
@@ -323,7 +415,7 @@ export function renderHome(data: HomeData, now: Date, bodyRows = 100, cols = 80)
     );
   }
 
-  return [...lines, ...ready];
+  return finish();
 }
 
 const HOME_EVENT_FETCH_CAP = 15;
@@ -332,19 +424,21 @@ const RECAP_READY_PROGRESS = 0.9;
 function calendarSnapshot(
   cal: Calendar,
   withAgenda: boolean,
-): Pick<HomeData, 'calendar' | 'eventLines' | 'nextEvent'> {
+): Pick<HomeData, 'calendar' | 'eventLines' | 'eventRows' | 'nextEvent'> {
   const now = new Date();
   const current = currentEvents(cal, now);
   const upcoming = current.find((event) => event.start >= now);
   const agendaEnd = tomorrowOf(now).getTime() + DAY_MS;
-  const listed = withAgenda
-    ? current.filter((event) => event.start.getTime() >= agendaEnd)
-    : current;
+  const listed = (
+    withAgenda ? current.filter((event) => event.start.getTime() >= agendaEnd) : current
+  ).slice(0, HOME_EVENT_FETCH_CAP);
   return {
     ...(withAgenda ? { calendar: cal } : {}),
-    eventLines: listed
-      .slice(0, HOME_EVENT_FETCH_CAP)
-      .map((event) => renderEventBrief(toDisplayEvent(event), now)),
+    eventLines: listed.map((event) => renderEventBrief(toDisplayEvent(event), now)),
+    eventRows: listed.map((event) => ({
+      event: { uid: event.uid, start: event.start },
+      selectedLine: renderEventBrief(toDisplayEvent(event), now, true),
+    })),
     ...(upcoming ? { nextEvent: toDisplayEvent(upcoming) } : {}),
   };
 }
@@ -383,28 +477,45 @@ async function loadTerm(ctx: AppContext): Promise<void> {
 
 let data: HomeData = { loading: true };
 let term: Pick<HomeData, 'term' | 'nextBreak'> = {};
+/** The row the user moved to; until then the cursor follows the class or event that leads the day. */
+let cursor: string | undefined;
+let layout: HomeLayout = { lines: [], rows: [] };
+
+const selectedRow = (): number => layout.rows.findIndex((row) => row.key === layout.selected);
 
 export const homeView = {
   id: 'home',
   title: 'Home',
 
   footerHint(tabCount: number, cols = Number.POSITIVE_INFINITY, canScroll = false): string {
+    const { menu, timetable } = t();
+    if (selectedRow() >= 0) {
+      const move = `${glyph.updown()} ${menu.hintMove} ${glyph.sep()} ${glyph.enter()} ${menu.hintOpen}`;
+      return passiveFooterHint(tabCount, cols, false, false, move);
+    }
     const login =
-      data.schedule === null ? `${glyph.enter()} ${t().timetable.homeLoginHelp}` : undefined;
+      data.schedule === null ? `${glyph.enter()} ${timetable.homeLoginHelp}` : undefined;
     return passiveFooterHint(tabCount, cols, false, canScroll, login);
   },
 
   shortcuts(): readonly { key: string; label: string }[] {
-    return data.schedule === null
-      ? [{ key: glyph.enter(), label: t().timetable.homeLoginHelp }]
-      : data.yearRecapReady === undefined
-        ? []
-        : [{ key: 'y', label: t().recap.yearShortcut }];
+    const trans = t();
+    const login = data.schedule === null && selectedRow() < 0;
+    return [
+      ...(login ? [{ key: glyph.enter(), label: trans.timetable.homeLoginHelp }] : []),
+      ...(data.yearRecapReady === undefined ? [] : [{ key: 'y', label: trans.recap.yearShortcut }]),
+    ];
   },
 
   handleKey(key: string, ctx: AppContext): void {
-    if ((key === '\r' || key === '\n') && data.schedule === null) {
-      ctx.navigate('schedule', { kind: 'login' });
+    if (key === '\r' || key === '\n') {
+      const row = layout.rows[selectedRow()];
+      if (row) {
+        const view = row.intent.kind === 'event' ? 'events' : 'schedule';
+        ctx.navigate(view, row.intent, { returnHere: true });
+      } else if (data.schedule === null) {
+        ctx.navigate('schedule', { kind: 'login' });
+      }
     } else if (key === 'y' && data.yearRecapReady !== undefined) {
       ctx.navigate('schedule', { kind: 'yearRecap' });
     }
@@ -412,6 +523,16 @@ export const homeView = {
 
   scrollsBody(): boolean {
     return true;
+  },
+
+  moveCursor(step: -1 | 1): number | undefined {
+    const from = selectedRow();
+    const row = layout.rows[from < 0 && step < 0 ? -1 : from + step];
+    // Without a timetable Enter logs in, so moving above the first event gives it back.
+    if (!row && data.schedule === null && step < 0) cursor = undefined;
+    if (!row) return undefined;
+    cursor = row.key;
+    return row.line;
   },
 
   async load(ctx: AppContext): Promise<void> {
@@ -477,6 +598,7 @@ export const homeView = {
   },
 
   render(ctx: AppContext): string[] {
-    return renderHome({ ...data, ...term }, new Date(), ctx.bodyRows, ctx.size.cols);
+    layout = layoutHome({ ...data, ...term }, new Date(), ctx.bodyRows, ctx.size.cols, cursor);
+    return layout.lines;
   },
 } satisfies View;

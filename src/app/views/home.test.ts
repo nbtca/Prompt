@@ -844,3 +844,141 @@ describe('Home year in review', () => {
     expect(navigate).toHaveBeenCalledWith('schedule', { kind: 'yearRecap' });
   });
 });
+
+describe('Home cursor', () => {
+  const now = campusDateTime('2026-09-14', '09:00');
+  const event = (uid: string, date: string): CalendarEvent => ({
+    uid,
+    title: uid,
+    location: null,
+    description: null,
+    start: campusDateTime(date, '19:00'),
+    end: campusDateTime(date, '20:00'),
+    isAllDay: false,
+    recurring: false,
+  });
+  const events = [event('Workshop', '2026-09-14'), event('Hackathon', '2026-09-20')];
+  const navigate = vi.fn();
+  const ctx = {
+    navigate,
+    rerender: vi.fn(),
+    size: { rows: 24, cols: 80 },
+    bodyRows: 19,
+  } as unknown as AppContext;
+  let dir: string;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'], now });
+    dir = mkdtempSync(join(tmpdir(), 'nbtca-home-cursor-'));
+    vi.stubEnv('XDG_STATE_HOME', dir);
+    loadCalendarOrThrowMock.mockResolvedValue({
+      inRange: (start: Date, end: Date) => events.filter((e) => e.start >= start && e.start < end),
+    });
+  });
+
+  afterEach(() => {
+    while (homeView.moveCursor(-1) !== undefined) homeView.render(ctx);
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function saveTimetable(): void {
+    mkdirSync(join(dir, 'nbtca'), { recursive: true });
+    writeFileSync(
+      join(dir, 'nbtca', 'current-term.json'),
+      JSON.stringify({ termKey: '2026-3', weekOneMonday: '2026-09-14' }),
+    );
+    const { timetable } = scheduleWith([
+      { courseName: 'Math', startPeriod: 1 },
+      { courseName: 'Physics', startPeriod: 2 },
+    ]);
+    writeFileSync(
+      join(dir, 'nbtca', 'timetable-2026-3.json'),
+      JSON.stringify({
+        ...timetable,
+        meetings: timetable.meetings.map((meeting) => ({ ...meeting, weekday: 1 })),
+      }),
+    );
+  }
+
+  const selected = (): string =>
+    homeView
+      .render(ctx)
+      .map(stripAnsi)
+      .filter((line) => line.includes('→'))
+      .join('\n');
+
+  it('starts on the class in progress and opens that slot', async () => {
+    saveTimetable();
+    await homeView.load(ctx);
+    expect(selected()).toContain('Math');
+    homeView.handleKey('\r', ctx);
+    expect(navigate).toHaveBeenCalledWith(
+      'schedule',
+      {
+        kind: 'class',
+        meeting: expect.objectContaining({ courseName: 'Math', startPeriod: 1 }) as unknown,
+      },
+      { returnHere: true },
+    );
+  });
+
+  it('moves through classes and events, reports each line, and stops at the ends', async () => {
+    saveTimetable();
+    await homeView.load(ctx);
+    const lineOf = (text: string) =>
+      homeView
+        .render(ctx)
+        .map(stripAnsi)
+        .findIndex((line) => line.includes(text));
+    expect(homeView.moveCursor(1)).toBe(lineOf('Physics'));
+    expect(selected()).toContain('Physics');
+    expect(homeView.moveCursor(1)).toBe(lineOf('Workshop'));
+    expect(selected()).toContain('Workshop');
+    expect(homeView.moveCursor(1)).toBe(lineOf('Hackathon'));
+    expect(selected()).toContain('Hackathon');
+    expect(homeView.moveCursor(1)).toBeUndefined();
+
+    homeView.handleKey('\r', ctx);
+    expect(navigate).toHaveBeenCalledWith(
+      'events',
+      {
+        kind: 'event',
+        uid: 'Hackathon',
+        start: campusDateTime('2026-09-20', '19:00').getTime(),
+      },
+      { returnHere: true },
+    );
+  });
+
+  it('goes back to the leading class when the selected one is over', async () => {
+    saveTimetable();
+    await homeView.load(ctx);
+    homeView.render(ctx);
+    homeView.moveCursor(1);
+    expect(selected()).toContain('Physics');
+    vi.setSystemTime(campusDateTime('2026-09-14', '16:00'));
+    expect(selected()).toContain('Workshop');
+  });
+
+  it('leaves Enter to the login until an event is selected', async () => {
+    await homeView.load(ctx);
+    expect(selected()).toBe('');
+    homeView.handleKey('\r', ctx);
+    expect(navigate).toHaveBeenLastCalledWith('schedule', { kind: 'login' });
+
+    homeView.moveCursor(1);
+    expect(selected()).toContain('Workshop');
+    homeView.handleKey('\r', ctx);
+    expect(navigate).toHaveBeenLastCalledWith(
+      'events',
+      expect.objectContaining({ uid: 'Workshop' }),
+      { returnHere: true },
+    );
+
+    homeView.moveCursor(-1);
+    expect(selected()).toBe('');
+  });
+});

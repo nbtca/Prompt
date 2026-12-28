@@ -1,15 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ansi } from '../core/canvas.js';
+import type { AppContext } from './view.js';
 import type * as Preferences from '../config/preferences.js';
 import type * as Capabilities from '../core/capabilities.js';
 
 const homeLoad = vi.hoisted(() => vi.fn());
 const dispose = vi.hoisted(() => vi.fn());
 const homeRender = vi.hoisted(() => vi.fn(() => ['Home']));
+const getTabs = vi.hoisted(() => vi.fn(() => [{ id: 'home', title: 'Home' }]));
+const homeKey = vi.hoisted(() => vi.fn());
+const homeCursor = vi.hoisted(() => vi.fn((): number | undefined => undefined));
+const eventsPage = vi.hoisted(() => ({ name: 'hub' }));
 const homeFooter = vi.hoisted(() => vi.fn(() => 'Footer'));
 
 vi.mock('./tabs.js', () => ({
-  getAppTabs: () => [{ id: 'home', title: 'Home' }],
+  getAppTabs: () => getTabs(),
 }));
 
 vi.mock('./views/home.js', () => ({
@@ -20,6 +25,8 @@ vi.mock('./views/home.js', () => ({
     render: homeRender,
     footerHint: homeFooter,
     scrollsBody: () => true,
+    handleKey: homeKey,
+    moveCursor: homeCursor,
     dispose,
   },
 }));
@@ -33,7 +40,25 @@ vi.mock('./views/docs.js', () => ({
 }));
 
 vi.mock('./views/events.js', () => ({
-  eventsView: { id: 'events', title: 'Events', render: () => [], dispose },
+  eventsView: {
+    id: 'events',
+    title: 'Events',
+    render: () => [`Events ${eventsPage.name}`],
+    page: () => eventsPage.name,
+    enter: () => {
+      eventsPage.name = 'detail';
+      return true;
+    },
+    handleBack: () => {
+      if (eventsPage.name === 'hub') return false;
+      eventsPage.name = 'hub';
+      return true;
+    },
+    handleKey: () => {
+      eventsPage.name = 'hub';
+    },
+    dispose,
+  },
 }));
 
 vi.mock('./views/settings.js', () => ({
@@ -247,5 +272,71 @@ describe('runApp terminal lifecycle', () => {
       if (columns) Object.defineProperty(process.stdout, 'columns', columns);
       else Reflect.deleteProperty(process.stdout, 'columns');
     }
+  });
+
+  describe('opening a page from Home', () => {
+    let rows: PropertyDescriptor | undefined;
+    const press = (key: string): string => {
+      const start = writtenOutput().length;
+      process.stdin.emit('data', Buffer.from(key));
+      return writtenOutput().slice(start);
+    };
+
+    beforeEach(() => {
+      rows = Object.getOwnPropertyDescriptor(process.stdout, 'rows');
+      Object.defineProperty(process.stdout, 'rows', { value: 12, configurable: true });
+      homeRender.mockReturnValue(Array.from({ length: 20 }, (_, index) => `Line ${index + 1}`));
+      getTabs.mockReturnValue([
+        { id: 'home', title: 'Home' },
+        { id: 'events', title: 'Events' },
+      ]);
+      homeKey.mockImplementation((_key: string, ctx: AppContext) => {
+        ctx.navigate('events', { kind: 'event', uid: 'a', start: 0 }, { returnHere: true });
+      });
+      eventsPage.name = 'hub';
+    });
+
+    afterEach(() => {
+      if (rows) Object.defineProperty(process.stdout, 'rows', rows);
+      else Reflect.deleteProperty(process.stdout, 'rows');
+      getTabs.mockReturnValue([{ id: 'home', title: 'Home' }]);
+      homeKey.mockReset();
+      homeCursor.mockReset();
+    });
+
+    it('scrolls just far enough to show the cursor and comes back to the same place', async () => {
+      const running = runApp();
+      homeCursor.mockReturnValueOnce(9);
+      const moved = press('\x1b[B');
+      expect(moved).toContain('Line 10');
+      expect(moved).not.toContain('Line 11');
+
+      expect(press('\r')).toContain('Events detail');
+      process.stdin.emit('data', Buffer.from('\x1b'));
+      const start = writtenOutput().length;
+      await vi.waitFor(() => {
+        expect(writtenOutput().slice(start)).toContain('Line 10');
+      });
+      process.stdin.emit('data', Buffer.from('q'));
+      await running;
+    });
+
+    it("returns through the page's own back item too", async () => {
+      const running = runApp();
+      press('\r');
+      expect(press('\r')).toContain('Line 1');
+      process.stdin.emit('data', Buffer.from('q'));
+      await running;
+    });
+
+    it('stays on a tab the user switched to instead of returning Home', async () => {
+      const running = runApp();
+      press('\r');
+      press('1');
+      press('2');
+      expect(press('x')).toContain('Events hub');
+      process.stdin.emit('data', Buffer.from('q'));
+      await running;
+    });
   });
 });

@@ -71,6 +71,7 @@ export async function runApp(options: RunAppOptions = {}): Promise<void> {
   let revealAt: number | undefined;
   let tabGlowAt: number | undefined;
   let jumpedFrom: { view: ViewId; scroll: number } | undefined;
+  let returnTo: { view: ViewId; scroll: number; opened: ViewId; under: string } | undefined;
   let searchedFrom: { view: ViewId; scroll: number } | undefined;
   let wasLoading = false;
   let loadingSince: number | undefined;
@@ -132,7 +133,9 @@ export async function runApp(options: RunAppOptions = {}): Promise<void> {
     runClassic(fn: () => Promise<void>): Promise<void> {
       return runClassic(fn);
     },
-    navigate(id: ViewId, intent?: ViewIntent): void {
+    navigate(id: ViewId, intent?: ViewIntent, options?: { returnHere?: boolean }): void {
+      const from = { view, scroll };
+      returnTo = undefined;
       helpOpen = false;
       search = undefined;
       updatePanel = undefined;
@@ -141,13 +144,17 @@ export async function runApp(options: RunAppOptions = {}): Promise<void> {
       if (!intent) return;
       const target = nativeViews[id];
       const pending = pendingLoads.get(id);
-      const act = (): void => {
-        if (!running || view !== id) return;
-        target?.enter?.(intent, ctx);
+      const act = (): boolean => {
+        if (!running || view !== id) return true;
+        const under = target?.page?.();
+        const done = target?.enter?.(intent, ctx) ?? true;
+        if (options?.returnHere && under !== undefined && target?.page?.() !== under) {
+          returnTo = { ...from, opened: id, under };
+        }
         render();
+        return done;
       };
-      if (pending) void pending.then(act);
-      else act();
+      if (!act() && pending) void pending.then(act);
     },
     quit(): void {
       quit();
@@ -273,7 +280,18 @@ export async function runApp(options: RunAppOptions = {}): Promise<void> {
   function handleViewKey(target: View, key: string): void {
     const before = target.page?.();
     target.handleKey?.(key, ctx);
-    if (target.page?.() !== before && target.isLoading?.() !== true) startReveal();
+    if (target.page?.() === before) return;
+    if (!returnIfClosed() && target.isLoading?.() !== true) startReveal();
+  }
+
+  /** Goes back to the page that opened this one once the user has closed it. */
+  function returnIfClosed(): boolean {
+    if (returnTo?.opened !== view || nativeViews[view]?.page?.() !== returnTo.under) return false;
+    const back = returnTo;
+    returnTo = undefined;
+    switchTo(back.view);
+    scrollTo(back.scroll);
+    return true;
   }
 
   function scheduleFrame(): void {
@@ -379,17 +397,20 @@ export async function runApp(options: RunAppOptions = {}): Promise<void> {
     }
     if (g.back) {
       if (active?.handleBack?.(ctx)) {
+        if (returnIfClosed()) return;
         scroll = 0; // the new sub-view's content height has nothing to do with the old one's
         startReveal();
         render();
         return;
       }
       jumpedFrom = undefined;
+      returnTo = undefined;
       switchTo('home');
       return;
     }
     if (g.switchTo) {
       jumpedFrom = undefined;
+      returnTo = undefined;
       switchTo(g.switchTo);
       return;
     }
@@ -397,6 +418,12 @@ export async function runApp(options: RunAppOptions = {}): Promise<void> {
       active.handleKey?.(key, ctx);
       scroll = 0;
       render();
+      return;
+    }
+    const cursorLine =
+      g.scrollLines === undefined ? undefined : active?.moveCursor?.(g.scrollLines);
+    if (cursorLine !== undefined) {
+      scrollTo(Math.min(Math.max(scroll, cursorLine - lastBody.height + 1), cursorLine));
       return;
     }
     if ((g.scrollBy || active?.scrollsBody?.()) && scrollBody(g)) return;

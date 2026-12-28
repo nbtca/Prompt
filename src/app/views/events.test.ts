@@ -14,12 +14,14 @@ const loadCalendarOrCacheMock = vi.fn().mockResolvedValue({
   },
   stale: false,
 });
+const peekCalendarMock = vi.fn();
 vi.mock('../../features/calendar.js', async (importOriginal) => {
   const actual = await importOriginal<typeof CalendarModule>();
   return {
     ...actual,
     exportEventIcs: exportEventIcsMock,
     loadCalendarOrCache: loadCalendarOrCacheMock,
+    peekCalendar: peekCalendarMock,
   };
 });
 
@@ -356,6 +358,27 @@ describe('eventsView navigation', () => {
     expect(lines.find((line) => line.includes('Friday lab'))).not.toContain(
       t().calendar.endedLabel,
     );
+  });
+
+  it('opens on the saved calendar and keeps an open detail when the refresh lands', async () => {
+    const calendarWith = (...events: ReturnType<typeof event>[]) => ({
+      inRange: () => events,
+      heatmap: calendarHeatmap,
+    });
+    const talk = event('Talk', '2026-07-16T19:00:00');
+    peekCalendarMock.mockReturnValueOnce(calendarWith(talk));
+    let land: (value: unknown) => void = () => undefined;
+    loadCalendarOrCacheMock.mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
+    const ctx = fakeCtx();
+    const loading = eventsView.load(ctx);
+    expect(eventsView.isLoading()).toBe(false);
+    eventsView.enter({ kind: 'event', uid: 'Talk', start: talk.start.getTime() });
+    expect(eventsView.page()).toBe('detail');
+
+    land({ calendar: calendarWith(talk, event('New', '2026-07-17T10:00:00')), stale: false });
+    await loading;
+    expect(eventsView.page()).toBe('detail');
+    expect(eventsView.handleBack()).toBe(true);
   });
 
   it('shows the start and end time on the detail screen', async () => {

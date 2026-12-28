@@ -850,6 +850,79 @@ describe('scheduleView lifecycle', () => {
     expect(sessionClose).toHaveBeenCalledOnce();
   });
 
+  describe('refreshing behind a saved timetable', () => {
+    const meeting = {
+      sourceId: null,
+      courseName: 'Graph Theory',
+      teacherNames: ['Ada'],
+      location: 'A101',
+      weekday: 1 as const,
+      startPeriod: 1,
+      endPeriod: 1,
+      weeks: [1],
+      kind: 'regular' as const,
+    };
+    const saved: Timetable = {
+      ...timetable,
+      meetings: [meeting],
+      periods: [{ period: 1, label: null, start: '08:00', end: '09:40' }],
+    };
+
+    async function openDetailDuringRefresh() {
+      preparePersistedSession();
+      vi.mocked(loadCurrentPointer).mockReturnValue({
+        termKey: '2026-3',
+        weekOneMonday: '2026-09-07',
+      });
+      vi.mocked(loadTimetableCache).mockReturnValue(saved);
+      listTerms.mockResolvedValueOnce([term]);
+      const pending = deferred<Timetable>();
+      fetchTerm.mockImplementationOnce(() => pending.promise);
+      const { ctx } = abortableCtx(new AbortController());
+      const loading = scheduleView.load(ctx);
+      await vi.waitFor(() => {
+        expect(fetchTerm).toHaveBeenCalled();
+      });
+      scheduleView.enter({ kind: 'course', name: 'Graph Theory' }, ctx);
+      return { ctx, loading, pending };
+    }
+
+    const screen = (ctx: AppContext) => stripAnsi(scheduleView.render(ctx).join('\n'));
+
+    it('opens the slot picked on Home rather than the first of that course', async () => {
+      const { ctx, loading, pending } = await openDetailDuringRefresh();
+      const second = { ...meeting, weekday: 4 as const, location: 'C303' };
+      pending.resolve({ ...saved, meetings: [meeting, second] });
+      await loading;
+      expect(scheduleView.enter({ kind: 'class', meeting: second }, ctx)).toBe(true);
+      expect(screen(ctx)).toContain('C303');
+    });
+
+    it('keeps the open detail and brings its data up to date', async () => {
+      const { ctx, loading, pending } = await openDetailDuringRefresh();
+      expect(screen(ctx)).toContain('A101');
+      expect(scheduleView.status()).toEqual({ kind: 'loading' });
+
+      pending.resolve({ ...saved, meetings: [{ ...meeting, location: 'B202' }] });
+      await loading;
+
+      expect(scheduleView.page()).toBe('meetingDetail|Graph Theory');
+      expect(screen(ctx)).toContain('B202');
+      expect(scheduleView.status()).toBeUndefined();
+      expect(saveTimetableCacheMock).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the saved timetable and says it is offline when the refresh fails', async () => {
+      const { ctx, loading, pending } = await openDetailDuringRefresh();
+      pending.reject(new Error('Network down'));
+      await loading;
+
+      expect(scheduleView.page()).toBe('meetingDetail|Graph Theory');
+      expect(screen(ctx)).toContain('A101');
+      expect(scheduleView.status()).toEqual({ kind: 'offline', since: saved.fetchedAt });
+    });
+  });
+
   it('closes a login that resolves after abort without saving its session', async () => {
     vi.mocked(loadCurrentPointer).mockReturnValue(null);
     vi.mocked(loadTimetableCache).mockReturnValue(null);

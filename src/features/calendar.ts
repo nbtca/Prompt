@@ -422,6 +422,7 @@ export function renderEventBriefLines(
   e: Event,
   now: Date,
   cols = Number.POSITIVE_INFINITY,
+  selected = false,
 ): string[] {
   const dot = glyph.sep();
   const proximity = eventProximity(e.startDate, now);
@@ -433,14 +434,17 @@ export function renderEventBriefLines(
         : proximity === 'week'
           ? type.body
           : type.muted;
-  const marker = proximity === 'today' ? type.active(pickIcon('●', '*')) : dateStyle(glyph.sep());
-  const titleStyled = styleTitle(e.title, proximity === 'today' ? type.active : type.body);
+  const dotMarker =
+    proximity === 'today' ? type.active(pickIcon('●', '*')) : dateStyle(glyph.sep());
+  const marker = selected ? type.active(glyph.cursor()) : dotMarker;
+  const lit = selected || proximity === 'today';
+  const titleStyled = styleTitle(e.title, lit ? type.active : type.body);
   const content = `${dateStyle(eventWhen(e))}  ${type.muted(dot)}  ${titleStyled}${type.muted(recurringMark(e))}`;
   return hangingLines(marker, content, cols);
 }
 
-export function renderEventBrief(e: Event, now: Date): string {
-  return renderEventBriefLines(e, now)[0] ?? '';
+export function renderEventBrief(e: Event, now: Date, selected = false): string {
+  return renderEventBriefLines(e, now, Number.POSITIVE_INFINITY, selected)[0] ?? '';
 }
 
 export function renderCountdownBanner(
