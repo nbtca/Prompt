@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.zh-CN.md">简体中文</a></p>
 
-![Home: today's classes, the week at a glance, and the next club events beside a seascape that follows the campus sun](.github/screenshots/home.webp)
+![Home: today's and tomorrow's classes and club events in time order, above a seascape that follows the campus sun](.github/screenshots/home.webp)
 
 ## Install
 
@@ -38,7 +38,7 @@ campus account.
 together in time order, and then tomorrow. `nbtca today` prints the same list in the shell, and
 `nbtca prompt` puts the current class in your shell prompt.
 
-![The full week grid, with today highlighted](.github/screenshots/week.webp)
+![The full week grid, with each class as a block and today highlighted](.github/screenshots/week.webp)
 
 **Read your timetable, exams, and grades.** The Schedule tab shows the week as
 a list or a full grid, and `w` turns to other weeks. Press `a` for exam
