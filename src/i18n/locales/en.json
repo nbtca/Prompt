@@ -449,10 +449,6 @@
     "termDensityCurrent": "{periods} this week",
     "termDensityEmpty": "No classes scheduled this term",
     "exportSaved": "Saved: {path}",
-    "weekOverviewTitle": "Week overview",
-    "weekAheadClasses": "Classes",
-    "weekAheadFree": "Free",
-    "weekAheadUnknown": "Not loaded",
     "termPreviewWeek": "Week 1 preview",
     "hubFullGrid": "Full grid",
     "detailTime": "Time",
@@ -586,7 +582,7 @@
     "yearPartial": "This counts only the terms saved on this device, so it may be incomplete. Log in and open it again to cover the whole year.",
     "yearEmpty": "No classes have finished this year, or no timetable for this year is saved on this device.",
     "yearLoading": "Fetching this year's terms…",
-    "yearHomeReady": "Your {year} in review is ready. Press y on the Schedule tab to see it.",
+    "yearHomeReady": "Your {year} in review is ready. Press y to open it.",
     "yearShortcut": "Year in review"
   },
   "language": {
