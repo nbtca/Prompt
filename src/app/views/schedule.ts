@@ -5,10 +5,9 @@ import {
   timetableToIcs,
   type AcademicTerm,
   type NbtTimetableClient,
-  type Timetable,
   type TimetableMeeting,
 } from '@nbtca/nbtcal/timetable';
-import type { AppContext, View, ViewIntent } from '../view.js';
+import type { AppContext, View, ViewIntent, ViewStatus } from '../view.js';
 import type { SearchSources } from '../search.js';
 import type { AmbientSpec } from '../ambient.js';
 import { captureFooterHint, digitTabHint, fitFooterHint, passiveFooterHint } from '../chrome.js';
@@ -54,7 +53,6 @@ import {
   saveTimetableCache,
   saveCurrentPointer,
   loadCurrentPointer,
-  loadTimetableCache,
   clearScheduleCache,
 } from '../../features/schedule-store.js';
 import {
@@ -63,6 +61,7 @@ import {
   peekSchoolCalendar,
 } from '../../features/calendar.js';
 import { createStudentRecordsClient } from '../../features/student-records-client.js';
+import { sameSlot } from '../../features/course-progress.js';
 import { cachedSchoolDays, termSchedule } from '../../features/school-days.js';
 import {
   currentAcademicWindow,
@@ -93,6 +92,7 @@ let pendingId = '';
 let pendingRecordsKind: StudentRecordsKind | null = null;
 let recordsPanel: StudentRecordsPanel | null = null;
 let lifecycleGeneration = 0;
+let savedRefresh: 'running' | 'failed' | undefined;
 const closingSessions = new WeakMap<AuthenticatedNbtSession, Promise<void>>();
 
 function gridKeys(): { days: string; periods: string; enter: string } {
@@ -170,24 +170,6 @@ async function releaseSession(target: AuthenticatedNbtSession | null = session):
   await closeSession(target);
 }
 
-function isTimetableLike(value: unknown): value is Timetable {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    Array.isArray((value as Timetable).meetings) &&
-    Array.isArray((value as Timetable).periods)
-  );
-}
-
-function readCachedTimetable(value: unknown): Timetable | null {
-  if (!isTimetableLike(value)) return null;
-  try {
-    return sanitizeTimetable(value);
-  } catch {
-    return null;
-  }
-}
-
 function returnToHub(): boolean {
   const tt = state.timetable;
   const backKey = state.key;
@@ -262,6 +244,10 @@ async function tryInferWeekOne(ctx: AppContext, generation: number): Promise<str
   }
 }
 
+function showsTimetable(): boolean {
+  return state.timetable !== undefined && state.mode !== 'loading';
+}
+
 async function afterAuthenticated(
   ctx: AppContext,
   s: AuthenticatedNbtSession,
@@ -271,7 +257,7 @@ async function afterAuthenticated(
     await closeSession(s);
     return;
   }
-  const hadCache = state.mode === 'hub';
+  const hadCache = showsTimetable();
   if (session && session !== s) await releaseSession(session);
   if (!isLifecycleActive(ctx, generation)) {
     await closeSession(s);
@@ -314,7 +300,11 @@ async function afterAuthenticated(
       ctx.rerender();
       return;
     }
-    await fetchAndShowHub(ctx, term, key, weekOne, generation);
+    if (hadCache && state.key === key) {
+      await refreshShownTimetable(client, ctx, term, key, weekOne, generation);
+    } else {
+      await fetchAndShowHub(ctx, term, key, weekOne, generation);
+    }
   } catch (err) {
     if (!isLifecycleActive(ctx, generation)) return;
     if (isSessionExpired(err)) {
@@ -325,8 +315,38 @@ async function afterAuthenticated(
       await releaseSession(s);
       if (!hadCache) state = { mode: 'error', errorMessage: safeMessage(err) };
     }
+    if (hadCache) savedRefresh = 'failed';
     ctx.rerender();
   }
+}
+
+/** Replaces the data under the page the user is on, so a refresh never takes them off it. */
+async function refreshShownTimetable(
+  source: NbtTimetableClient,
+  ctx: AppContext,
+  term: AcademicTerm,
+  key: string,
+  weekOne: string,
+  generation: number,
+): Promise<void> {
+  const timetable = sanitizeTimetable(
+    await source.fetchTerm(term, ctx.signal === undefined ? {} : { signal: ctx.signal }),
+  );
+  if (!isLifecycleActive(ctx, generation)) return;
+  saveTimetableCache(key, timetable);
+  if (state.key !== key || !showsTimetable()) return;
+  saveCurrentPointer(key, weekOne);
+  const shown = state.detailMeeting;
+  const detailMeeting = shown && timetable.meetings.find((meeting) => sameSlot(meeting, shown));
+  state = {
+    ...state,
+    term,
+    weekOne,
+    timetable,
+    ...(detailMeeting ? { detailMeeting } : {}),
+  };
+  if (state.mode === 'meetingDetail') void loadDetailExtras(ctx);
+  ctx.rerender();
 }
 
 async function fetchAndShowHub(
@@ -378,15 +398,26 @@ async function refreshFromNetwork(ctx: AppContext, generation: number): Promise<
       if (!hadCache) await goToPublic(ctx, generation);
       return;
     }
+    if (hadCache) {
+      savedRefresh = 'running';
+      ctx.rerender();
+    }
     const restored = await restoreNbtSession(persisted);
     if (!isLifecycleActive(ctx, generation)) {
       await closeSession(restored);
       return;
     }
     await afterAuthenticated(ctx, restored, generation);
+    if (isLifecycleActive(ctx, generation) && savedRefresh === 'running') {
+      savedRefresh = undefined;
+      ctx.rerender();
+    }
   } catch (err) {
     if (!isLifecycleActive(ctx, generation)) return;
-    if (!hadCache) {
+    if (hadCache) {
+      savedRefresh = 'failed';
+      ctx.rerender();
+    } else {
       if (err instanceof AuthError && isSessionExpired(err)) {
         createSessionStore().clear();
       }
@@ -618,20 +649,22 @@ export const scheduleView = {
 
   async load(ctx: AppContext): Promise<void> {
     const generation = ++lifecycleGeneration;
+    savedRefresh = undefined;
     pendingRecordsKind = null;
     recordsPanel?.dispose();
     recordsPanel = null;
     if (!isLifecycleActive(ctx, generation)) return;
-    const ptr = loadCurrentPointer();
-    const cached = readCachedTimetable(ptr ? loadTimetableCache(ptr.termKey) : null);
-    if (ptr && cached) {
-      const schedule = termSchedule(cached, ptr.weekOneMonday);
+    const pointer = loadCurrentPointer();
+    const saved = peekSchedule();
+    if (pointer && saved) {
+      const { timetable, weekOneMonday } = saved;
+      const schedule = termSchedule(timetable, weekOneMonday);
       state = {
         mode: 'hub',
-        key: ptr.termKey,
-        weekOne: ptr.weekOneMonday,
-        timetable: cached,
-        gridCursor: todayGridCursor(schedule, cached.periods, new Date()),
+        key: pointer.termKey,
+        weekOne: weekOneMonday,
+        timetable,
+        gridCursor: todayGridCursor(schedule, timetable.periods, new Date()),
       };
     } else {
       state = { mode: 'loading' };
@@ -692,7 +725,16 @@ export const scheduleView = {
     if (state.mode === 'recap' && state.recap && !getCapabilities().reducedMotion) {
       return Date.now() - state.recap.shownAt < CARD_MOTION_MS;
     }
-    return state.mode === 'loading';
+    return state.mode === 'loading' || (showsTimetable() && savedRefresh === 'running');
+  },
+
+  /** Speaks up only while the saved timetable is being checked, or when that check failed. */
+  status(): ViewStatus | undefined {
+    if (!showsTimetable() || !state.timetable) return undefined;
+    if (savedRefresh === 'running') return { kind: 'loading' };
+    return savedRefresh === 'failed'
+      ? { kind: 'offline', since: state.timetable.fetchedAt }
+      : undefined;
   },
 
   isLoading(): boolean {

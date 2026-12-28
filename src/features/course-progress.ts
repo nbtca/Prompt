@@ -22,7 +22,7 @@ export interface CourseProgress {
   currentWeek: number;
 }
 
-const sameSlot = (a: TimetableMeeting, b: TimetableMeeting): boolean =>
+export const sameSlot = (a: TimetableMeeting, b: TimetableMeeting): boolean =>
   a.courseName === b.courseName &&
   a.weekday === b.weekday &&
   a.startPeriod === b.startPeriod &&

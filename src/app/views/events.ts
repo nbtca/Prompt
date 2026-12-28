@@ -241,9 +241,17 @@ export const eventsView = {
 
   async load(ctx: AppContext): Promise<void> {
     if (ctx.signal?.aborted) return;
-    state = { mode: 'loading' };
     hubField = undefined;
     hubValues = [];
+    const saved = peekCalendar();
+    if (saved) {
+      calendar = saved;
+      stale = false;
+      staleSince = undefined;
+      goToHub();
+    } else {
+      state = { mode: 'loading' };
+    }
     ctx.rerender();
     try {
       const loaded = await loadCalendarOrCache(ctx.signal);
@@ -251,7 +259,7 @@ export const eventsView = {
       calendar = loaded.calendar;
       stale = loaded.stale;
       staleSince = stale ? calendarCheckedAt() : undefined;
-      goToHub();
+      if (state.mode === 'loading' || (state.mode === 'hub' && calendar !== saved)) goToHub();
     } catch {
       if (ctx.signal?.aborted) return;
       state = {
