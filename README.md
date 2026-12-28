@@ -113,6 +113,8 @@ nbtca update
 Run `nbtca --help` for every flag. Add `--plain` to any command for output
 without color.
 
+Run `nbtca help events` for the flags and examples of one command.
+
 ### Shell prompt
 
 `nbtca prompt` prints the class in progress or the next class today, such as

@@ -649,7 +649,7 @@
     "flagHelp": "Show help",
     "flagSubscribe": "Print the club calendar subscription URL; add --open to send it to your calendar app (events)",
     "flagOpen": "Open in browser (URL commands)",
-    "flagJson": "JSON output (events, status)",
+    "flagJson": "JSON output",
     "flagToday": "Today only (events)",
     "flagWeek": "Events this week",
     "flagMonth": "Events this month",
@@ -683,7 +683,12 @@
     "cmdPrompt": "Print the current or next class for a shell prompt",
     "cmdToday": "Classes and events left today",
     "cmdRemind": "Keep running and remind you before classes and events",
-    "flagShell": "Print the setup line for fish, zsh, bash, or tmux"
+    "flagShell": "Print the setup line for fish, zsh, bash, or tmux",
+    "flagBefore": "Minutes of notice before each reminder (remind)",
+    "examples": "Examples:",
+    "aliases": "Also: {names}",
+    "didYouMean": "Did you mean `{command}`?",
+    "commandHelpHint": "Run `nbtca help <command>` for one command's flags and examples."
   },
   "prompt": {
     "endsIn": "{minutes} min left",

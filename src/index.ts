@@ -7,13 +7,15 @@ if (argv.includes('--plain')) {
   process.env['NO_COLOR'] = '1';
 }
 
-if (argv[0] === 'prompt' && !argv.includes('--help')) {
+const wantsHelp = argv.includes('--help') || argv.includes('-h');
+
+if (argv[0] === 'prompt' && !wantsHelp) {
   const { runPromptCommand } = await import('./prompt.js');
   process.exitCode = runPromptCommand(argv.slice(1));
-} else if (argv[0] === 'remind' && !argv.includes('--help')) {
+} else if (argv[0] === 'remind' && !wantsHelp) {
   const { runRemindCommand } = await import('./remind.js');
   process.exitCode = await runRemindCommand(argv.slice(1));
-} else if (argv[0] === 'today' && !argv.includes('--help')) {
+} else if (argv[0] === 'today' && !wantsHelp) {
   const { runTodayCommand } = await import('./today.js');
   process.exitCode = runTodayCommand(argv.slice(1));
 } else {

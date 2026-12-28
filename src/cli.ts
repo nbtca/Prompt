@@ -30,6 +30,14 @@ import { runStudentTimetableCommand } from './features/student-timetable.js';
 import { runStudentRecordsCommand } from './features/student-records.js';
 import { showAbout } from './features/about.js';
 import { openUrlInBrowser } from './features/links.js';
+import {
+  acceptsFlag,
+  commandHelpLines,
+  helpLines,
+  isCommand,
+  isKnownFlag,
+  suggestCommand,
+} from './cli-commands.js';
 
 type CliAction =
   'events' | 'status' | 'docs' | 'repair' | 'website' | 'github' | 'roadmap' | 'about';
@@ -63,32 +71,6 @@ interface ParsedArgs {
   flags: Set<string>;
 }
 
-const KNOWN_FLAGS = new Set([
-  '--help',
-  '--version',
-  '--open',
-  '--subscribe',
-  '--json',
-  '--plain',
-  '--no-logo',
-  '--watch',
-  '--today',
-  '--heatmap',
-  '--week',
-  '--month',
-  '--one-shot',
-  '--no-save',
-]);
-const KNOWN_FLAG_PREFIXES = [
-  '--interval=',
-  '--timeout=',
-  '--retries=',
-  '--next=',
-  '--search=',
-  '--term=',
-  '--output=',
-  '--week-one=',
-];
 const STATUS_WATCH_INTERVAL_MIN = 3;
 const STATUS_WATCH_INTERVAL_MAX = 300;
 const STATUS_TIMEOUT_MIN = 1000;
@@ -102,7 +84,9 @@ function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
 
   for (const token of argv) {
-    if (token.startsWith('--')) {
+    if (token === '-h') {
+      flags.add('--help');
+    } else if (token.startsWith('--')) {
       flags.add(token);
     } else {
       positionals.push(token);
@@ -142,77 +126,8 @@ function hasInteractiveTerminal(): boolean {
   return isTty(process.stdin.isTTY) && isTty(process.stdout.isTTY);
 }
 
-function getAllowedFlagsFor(command?: string): Set<string> {
-  const allowed = new Set(['--help', '--plain']);
-
-  if (!command) {
-    allowed.add('--no-logo');
-    allowed.add('--version');
-    return allowed;
-  }
-
-  if (command === 'lang' || command === 'language') return allowed;
-  if (command === 'theme') return allowed;
-  if (command === 'exams' || command === 'grades') {
-    allowed.add('--json');
-    allowed.add('--one-shot');
-    allowed.add('--no-save');
-    return allowed;
-  }
-  if (command === 'schedule' || command === 'timetable') {
-    allowed.add('--one-shot');
-    allowed.add('--no-save');
-    return allowed;
-  }
-
-  const action = ACTION_ALIASES[command];
-  if (!action) return allowed;
-
-  switch (action) {
-    case 'events':
-      allowed.add('--json');
-      allowed.add('--today');
-      allowed.add('--heatmap');
-      allowed.add('--week');
-      allowed.add('--month');
-      allowed.add('--subscribe');
-      allowed.add('--open');
-      return allowed;
-    case 'status':
-      allowed.add('--json');
-      allowed.add('--watch');
-      return allowed;
-    case 'repair':
-    case 'website':
-    case 'github':
-    case 'roadmap':
-    case 'docs':
-      allowed.add('--open');
-      return allowed;
-    case 'about':
-    default:
-      return allowed;
-  }
-}
-
-function getAllowedFlagPrefixesFor(command?: string): string[] {
-  if (!command) return [];
-  if (command === 'exams') return ['--term=', '--output='];
-  if (command === 'grades') return ['--term='];
-  if (command === 'schedule' || command === 'timetable') {
-    return ['--term=', '--output=', '--week-one='];
-  }
-  const action = ACTION_ALIASES[command];
-  if (action === 'events') return ['--next=', '--search='];
-  if (action === 'status') return ['--interval=', '--timeout=', '--retries='];
-  return [];
-}
-
 function validateFlags(command: string | undefined, flags: Set<string>): void {
-  const unknownFlag = Array.from(flags).find((flag) => {
-    if (KNOWN_FLAGS.has(flag)) return false;
-    return !KNOWN_FLAG_PREFIXES.some((prefix) => flag.startsWith(prefix));
-  });
+  const unknownFlag = Array.from(flags).find((flag) => !isKnownFlag(flag));
   if (unknownFlag) {
     const trans0 = t();
     console.error(chalk.red(fmt(trans0.cli.unknownFlag, { flag: unknownFlag })));
@@ -220,12 +135,7 @@ function validateFlags(command: string | undefined, flags: Set<string>): void {
     process.exit(1);
   }
 
-  const allowed = getAllowedFlagsFor(command);
-  const allowedPrefixes = getAllowedFlagPrefixesFor(command);
-  const disallowedFlag = Array.from(flags).find((flag) => {
-    if (allowed.has(flag)) return false;
-    return !allowedPrefixes.some((prefix) => flag.startsWith(prefix));
-  });
+  const disallowedFlag = Array.from(flags).find((flag) => !acceptsFlag(command, flag));
   if (disallowedFlag) {
     const trans1 = t();
     console.error(chalk.red(fmt(trans1.cli.invalidFlag, { flag: disallowedFlag })));
@@ -242,59 +152,23 @@ function rejectUnexpectedArguments(command: string, args: string[]): void {
   process.exit(1);
 }
 
-function printHelp(): void {
-  const trans = t();
-  const c = trans.cli;
-  console.log(chalk.bold('NBTCA Prompt'));
-  console.log();
-  console.log(c.usage);
-  console.log(`  nbtca                          ${c.interactive}`);
-  console.log(`  nbtca <command> [flags]         ${c.runCommand}`);
-  console.log();
-  console.log(c.commands);
-  console.log(`  events         ${trans.menu.eventsDesc}`);
-  console.log(`  docs           ${trans.menu.docsDesc}`);
-  console.log(`  status         ${trans.menu.statusDesc}`);
-  console.log('  schedule <login|logout|status|terms|export>');
-  console.log(`                 ${c.cmdSchedule}`);
-  console.log(`  today          ${c.cmdToday}`);
-  console.log(`  remind         ${c.cmdRemind}`);
-  console.log(`  prompt         ${c.cmdPrompt}`);
-  console.log(`  exams          ${trans.records.exams}`);
-  console.log(`  grades         ${trans.records.grades}`);
-  console.log(`  website        ${c.cmdWebsite}`);
-  console.log(`  github         ${c.cmdGithub}`);
-  console.log(`  roadmap        ${c.cmdRoadmap}`);
-  console.log(`  repair         ${c.cmdRepair}`);
-  console.log(`  theme          ${c.cmdTheme}`);
-  console.log(`  lang <zh|en>   ${c.cmdLang}`);
-  console.log(`  update         ${c.cmdUpdate}`);
-  console.log(`  recap          ${c.cmdRecap}`);
-  console.log();
-  console.log(c.flags);
-  console.log(`  --version          ${c.flagVersion}`);
-  console.log(`  --help             ${c.flagHelp}`);
-  console.log(`  --open             ${c.flagOpen}`);
-  console.log(`  --subscribe        ${c.flagSubscribe}`);
-  console.log(`  --json             ${c.flagJson}`);
-  console.log(`  --heatmap          ${c.flagHeatmap}`);
-  console.log(`  --today            ${c.flagToday}`);
-  console.log(`  --week             ${c.flagWeek}`);
-  console.log(`  --month            ${c.flagMonth}`);
-  console.log(`  --search=<q>       ${c.flagSearch}`);
-  console.log(`  --next=<n>         ${c.flagNext}`);
-  console.log(`  --watch            ${c.flagWatch}`);
-  console.log(`  --interval=<s>     ${c.flagInterval}`);
-  console.log(`  --timeout=<ms>     ${c.flagTimeout}`);
-  console.log(`  --retries=<n>      ${c.flagRetries}`);
-  console.log(`  --plain            ${c.flagPlain}`);
-  console.log(`  --no-logo          ${c.flagNoLogo}`);
-  console.log(`  --one-shot         ${c.flagOneShot}`);
-  console.log(`  --no-save          ${c.flagNoSave}`);
-  console.log(`  --term=<year:code> ${c.flagTerm}`);
-  console.log(`  --output=<path>    ${c.flagOutput}`);
-  console.log(`  --week-one=<date>  ${c.flagWeekOne}`);
-  console.log(`  --shell=<name>     ${c.flagShell}`);
+function printHelp(command?: string): void {
+  if (command === undefined) {
+    console.log(chalk.bold('NBTCA Prompt'));
+    console.log();
+  }
+  const lines = command === undefined ? undefined : commandHelpLines(command);
+  console.log((lines ?? helpLines()).join('\n'));
+}
+
+function rejectUnknownCommand(command: string): never {
+  const trans = t().cli;
+  console.error(chalk.red(fmt(trans.unknownCommand, { command })));
+  const suggestion = suggestCommand(command);
+  if (suggestion !== undefined)
+    console.error(fmt(trans.didYouMean, { command: `nbtca ${suggestion}` }));
+  console.error(chalk.dim(trans.unknownCommandHint));
+  process.exit(1);
 }
 
 async function runEventsCommand(flags: Set<string>): Promise<void> {
@@ -541,12 +415,19 @@ async function runCommandMode(argv: string[]): Promise<void> {
     return;
   }
 
-  if (flags.has('--help') || command === '--help' || command === '-h' || command === 'help') {
-    if (command === '-h' || command === 'help') rejectUnexpectedArguments(command, args);
-    printHelp();
+  if (command === 'help') {
+    const topic = args[0]?.toLowerCase();
+    const known = topic !== undefined && isCommand(topic);
+    rejectUnexpectedArguments(command, known ? args.slice(1) : args);
+    printHelp(topic);
+    return;
+  }
+  if (flags.has('--help')) {
+    printHelp(command !== undefined && isCommand(command) ? command : undefined);
     return;
   }
 
+  if (command !== undefined && !isCommand(command)) rejectUnknownCommand(command);
   validateFlags(command, flags);
 
   if (command === 'exams' || command === 'grades') {
@@ -627,12 +508,7 @@ async function runCommandMode(argv: string[]): Promise<void> {
   }
 
   const action = ACTION_ALIASES[command];
-  if (!action) {
-    const cliT = t().cli;
-    console.error(chalk.red(fmt(cliT.unknownCommand, { command })));
-    console.error(chalk.dim(cliT.unknownCommandHint));
-    process.exit(1);
-  }
+  if (!action) rejectUnknownCommand(command);
 
   rejectUnexpectedArguments(command, args);
 
