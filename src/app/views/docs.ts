@@ -5,6 +5,7 @@ import type { AmbientSpec } from '../ambient.js';
 import { captureFooterHint, digitTabHint, fitFooterHint, passiveFooterHint } from '../chrome.js';
 import { ListField, computeMaxVisible } from '../fields/list-field.js';
 import { TextField } from '../fields/text-field.js';
+import { docsShortcuts, type DocsHubItem } from './docs-hub-render.js';
 import { renderDocs, type DocsViewState } from './docs-render.js';
 import { setVimKeysActive } from '../../core/vim-keys.js';
 import { pickIcon } from '../../core/icons.js';
@@ -131,35 +132,72 @@ function countHints(counts: readonly number[]): string[] {
 const RECENT_PREFIX = '__recent__:';
 const RECENT_SHOWN = 3;
 
-function buildSectionsField(): ListField {
-  const trans = t();
-  const counts = countHints(sections.map((sec) => sec.count));
+const isIndexFile = (file: ListedDoc): boolean =>
+  file.name === 'index.md' || file.name.startsWith('index.');
+
+function sectionContents(section: DocSection): DocsHubItem['contents'] {
+  if (section.key === 'archived') {
+    const groups = getArchivedGroups(section.files);
+    return archivedGroupKeys(groups).map((title) => ({
+      title,
+      summary: String(groups.get(title)?.length ?? 0),
+    }));
+  }
+  const files = section.files.filter((file) => !isIndexFile(file));
+  return peekListedDocs(files).docs.map((doc) => ({
+    ...withFileNameTitle(doc),
+    guessed: doc.title === '',
+  }));
+}
+
+function buildHubItems(): DocsHubItem[] {
+  const listed = new Map(sections.flatMap(({ files }) => files.map((file) => [file.path, file])));
   const recent = loadRecentDocs()
     .slice(0, RECENT_SHOWN)
-    .map((doc, index) => ({
-      value: `${RECENT_PREFIX}${doc.path}`,
-      label: `${pickIcon('↺', '>')} ${sanitizeTerminalLine(doc.title)}`,
-      ...(index === 0 ? { hint: trans.docs.recent } : {}),
-    }));
-  const options = [
+    .map((doc): DocsHubItem => {
+      const file = listed.get(doc.path);
+      return {
+        value: `${RECENT_PREFIX}${doc.path}`,
+        label: sanitizeTerminalLine(doc.title),
+        recent: true,
+        summary: file ? (peekListedDocs([file]).docs[0]?.summary ?? '') : '',
+        contents: [],
+      };
+    });
+  return [
     ...recent,
-    ...sections.map((sec, index) => ({
-      value: sec.key,
-      label: sec.label,
-      hint: counts[index] ?? '',
+    ...sections.map((section) => ({
+      value: section.key,
+      label: section.label,
+      recent: false,
+      count: section.count,
+      contents: sectionContents(section),
     })),
-    { value: '__search__', label: trans.docs.searchPrompt },
-    { value: '__refresh__', label: trans.docs.refreshCache },
-    { value: '__browser__', label: trans.docs.openBrowser },
   ];
-  return new ListField({ options });
 }
+
+/** The front page, with the cursor on `selected` when it is still listed. */
+function sectionsState(selected?: string): DocsViewState {
+  const hubItems = buildHubItems();
+  const index = hubItems.findIndex((item) => item.value === selected);
+  return {
+    mode: 'sections',
+    hubItems,
+    sectionsField: new ListField({
+      options: hubItems.map(({ value, label }) => ({ value, label })),
+      initialIndex: Math.max(0, index),
+    }),
+    stale,
+  };
+}
+
+const selectedHubItem = (value: DocsViewState): string | undefined =>
+  value.hubItems?.[value.sectionsField?.selectedIndex ?? 0]?.value;
 
 function buildFilesField(section: DocSection, maxVisible: number, initialIndex = 0): ListField {
   const trans = t();
-  const isIndex = (file: ListedDoc) => file.name === 'index.md' || file.name.startsWith('index.');
-  const index = section.files.find(isIndex);
-  const files = section.files.filter((f) => !isIndex(f));
+  const index = section.files.find(isIndexFile);
+  const files = section.files.filter((file) => !isIndexFile(file));
   const options = [
     ...(index ? [{ value: index.path, label: trans.docs.overviewLabel }] : []),
     ...files.map((file) => ({
@@ -172,13 +210,9 @@ function buildFilesField(section: DocSection, maxVisible: number, initialIndex =
   return new ListField({ title: section.label, options, maxVisible, initialIndex });
 }
 
-function buildArchivedGroupsField(
-  groups: Map<string, ListedDoc[]>,
-  maxVisible: number,
-  initialIndex = 0,
-): ListField {
-  const trans = t();
-  const sortedKeys = [...groups.keys()].sort((a, b) => {
+/** Years first, newest at the top, then the other groups by name. */
+function archivedGroupKeys(groups: ReadonlyMap<string, unknown>): string[] {
+  return [...groups.keys()].sort((a, b) => {
     const aYear = /^\d{4}$/.test(a);
     const bYear = /^\d{4}$/.test(b);
     if (aYear && bYear) return Number(b) - Number(a);
@@ -186,6 +220,15 @@ function buildArchivedGroupsField(
     if (bYear) return 1;
     return a.localeCompare(b);
   });
+}
+
+function buildArchivedGroupsField(
+  groups: Map<string, ListedDoc[]>,
+  maxVisible: number,
+  initialIndex = 0,
+): ListField {
+  const trans = t();
+  const sortedKeys = archivedGroupKeys(groups);
   const counts = countHints(sortedKeys.map((k) => groups.get(k)?.length ?? 0));
   const options = [
     ...sortedKeys.map((k, index) => ({ value: k, label: k, hint: counts[index] ?? '' })),
@@ -276,7 +319,7 @@ function buildSearchResultsField(
 
 function relocalizeStateFields(value: DocsViewState, maxVisible: number): DocsViewState {
   if (value.mode === 'sections') {
-    return { ...value, sectionsField: buildSectionsField() };
+    return { ...value, ...sectionsState(selectedHubItem(value)) };
   }
   if (value.mode === 'files' && value.filesField && currentSectionKey) {
     const section = sections.find((candidate) => candidate.key === currentSectionKey);
@@ -332,10 +375,14 @@ function relocalizeStateFields(value: DocsViewState, maxVisible: number): DocsVi
 }
 
 function goToSections(): void {
+  const selected =
+    state.mode === 'sections'
+      ? selectedHubItem(state)
+      : (currentSectionKey ?? (state.mode === 'archivedGroups' ? 'archived' : undefined));
   currentSectionKey = null;
   currentArchivedGroupKey = null;
   currentSearchResults = [];
-  state = { mode: 'sections', sectionsField: buildSectionsField(), stale };
+  state = sectionsState(selected);
 }
 
 function showLoadError(): void {
@@ -613,6 +660,7 @@ export const docsView = {
 
   render(ctx: AppContext): string[] {
     const maxVisible = computeMaxVisible(ctx.bodyRows);
+    state.sectionsField?.setMaxVisible(maxVisible);
     state.filesField?.setMaxVisible(maxVisible);
     state.archivedGroupsField?.setMaxVisible(maxVisible);
     state.archivedFilesField?.setMaxVisible(maxVisible);
@@ -700,6 +748,7 @@ export const docsView = {
 
   shortcuts(): readonly { key: string; label: string }[] {
     const trans = t();
+    if (state.mode === 'sections') return docsShortcuts();
     if (state.mode !== 'reader') return [];
     return [
       ...((state.readerLinks?.length ?? 0) > 0
@@ -825,30 +874,29 @@ export const docsView = {
     if (state.mode !== 'error' && state.errorMessage) state = withoutErrorMessage(state);
     switch (state.mode) {
       case 'sections': {
+        switch (key) {
+          case 's':
+            setVimKeysActive(false);
+            state = {
+              mode: 'search',
+              searchField: new TextField({
+                message: t().docs.searchPrompt,
+                placeholder: t().docs.searchPlaceholder,
+                allowEmpty: true,
+              }),
+            };
+            return;
+          case 'r':
+            reloadDocs(ctx);
+            return;
+          case 'b':
+            void openBrowserFromView(ctx);
+            return;
+        }
         const result = state.sectionsField?.handleKey(key);
         if (!result?.selected) return;
-        if (result.selected === '__search__') {
-          setVimKeysActive(false);
-          state = {
-            mode: 'search',
-            searchField: new TextField({
-              message: t().docs.searchPrompt,
-              placeholder: t().docs.searchPlaceholder,
-              allowEmpty: true,
-            }),
-          };
-          return;
-        }
-        if (result.selected === '__refresh__') {
-          reloadDocs(ctx);
-          return;
-        }
         if (result.selected.startsWith(RECENT_PREFIX)) {
           enterReaderFrom(ctx, result.selected.slice(RECENT_PREFIX.length));
-          return;
-        }
-        if (result.selected === '__browser__') {
-          void openBrowserFromView(ctx);
           return;
         }
         const section = sections.find((s) => s.key === result.selected);
