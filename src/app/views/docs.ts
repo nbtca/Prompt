@@ -691,10 +691,11 @@ export const docsView = {
     return docs.length > 0 ? { docs } : {};
   },
 
-  enter(intent: ViewIntent, ctx: AppContext): void {
-    if (intent.kind !== 'doc') return;
+  enter(intent: ViewIntent, ctx: AppContext): boolean {
+    if (intent.kind !== 'doc' || state.mode === 'loading') return false;
     if (state.mode !== 'sections' && state.mode !== 'reader') goToSections();
     enterReaderFrom(ctx, intent.path);
+    return true;
   },
 
   shortcuts(): readonly { key: string; label: string }[] {

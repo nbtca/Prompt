@@ -5,6 +5,7 @@ import {
   timetableToIcs,
   type AcademicTerm,
   type NbtTimetableClient,
+  type Timetable,
   type TimetableMeeting,
 } from '@nbtca/nbtcal/timetable';
 import type { AppContext, View, ViewIntent, ViewStatus } from '../view.js';
@@ -337,7 +338,7 @@ async function refreshShownTimetable(
   if (state.key !== key || !showsTimetable()) return;
   saveCurrentPointer(key, weekOne);
   const shown = state.detailMeeting;
-  const detailMeeting = shown && timetable.meetings.find((meeting) => sameSlot(meeting, shown));
+  const detailMeeting = shown && matchingMeeting(timetable, shown);
   state = {
     ...state,
     term,
@@ -539,12 +540,25 @@ function openDetail(meeting: TimetableMeeting, from: 'hub' | 'week', ctx?: AppCo
   if (ctx) void loadDetailExtras(ctx);
 }
 
-/** Opens the first meeting of a course by name, as if picked from the grid. */
-function openCourse(name: string, ctx: AppContext): void {
-  if (state.mode !== 'hub' && !returnToHub()) return;
-  const meeting = state.timetable?.meetings.find((candidate) => candidate.courseName === name);
-  if (!meeting) return;
+/** Opens a meeting of the timetable on show, as if picked from the grid. */
+function openMeeting(
+  pick: (timetable: Timetable) => TimetableMeeting | undefined,
+  ctx: AppContext,
+): boolean {
+  if (state.mode !== 'hub' && !returnToHub()) return false;
+  const meeting = state.timetable && pick(state.timetable);
+  if (!meeting) return false;
   openDetail(meeting, 'hub', ctx);
+  return true;
+}
+
+/** The meeting in the same weekly slot, by weeks where two of them share it. */
+function matchingMeeting(
+  timetable: Timetable,
+  wanted: TimetableMeeting,
+): TimetableMeeting | undefined {
+  const slot = timetable.meetings.filter((meeting) => sameSlot(meeting, wanted));
+  return slot.find((meeting) => meeting.weeks.join() === wanted.weeks.join()) ?? slot[0];
 }
 
 function countClubEvents(): ((start: Date, end: Date) => number) | undefined {
@@ -683,13 +697,24 @@ export const scheduleView = {
     return state.mode === 'records' && key === '/';
   },
 
-  enter(intent: ViewIntent, ctx: AppContext): void {
-    if (intent.kind === 'login' && state.mode === 'public') startLogin(ctx);
-    if (intent.kind === 'course' && state.timetable) openCourse(intent.name, ctx);
-    if (intent.kind === 'yearRecap') {
-      if (state.mode === 'hub' || returnToHub()) void openYearRecap(ctx);
-      else if (state.mode === 'public') startLogin(ctx);
+  enter(intent: ViewIntent, ctx: AppContext): boolean {
+    if (intent.kind === 'course') {
+      return openMeeting(
+        ({ meetings }) => meetings.find((meeting) => meeting.courseName === intent.name),
+        ctx,
+      );
     }
+    if (intent.kind === 'class') {
+      return openMeeting((timetable) => matchingMeeting(timetable, intent.meeting), ctx);
+    }
+    if (intent.kind !== 'login' && intent.kind !== 'yearRecap') return false;
+    if (intent.kind === 'yearRecap' && (state.mode === 'hub' || returnToHub())) {
+      void openYearRecap(ctx);
+      return true;
+    }
+    if (state.mode !== 'public') return false;
+    startLogin(ctx);
+    return true;
   },
 
   async dispose(): Promise<void> {

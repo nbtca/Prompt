@@ -1,5 +1,5 @@
 import type { Calendar } from '@nbtca/nbtcal';
-import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
+import { campusDateTime, campusIsoDate, type TimetableMeeting } from '@nbtca/nbtcal/timetable';
 import { eventEnd } from './calendar-query.js';
 import { tidyCjkSpacing } from './calendar.js';
 import type { CachedSchedule } from './schedule-view.js';
@@ -24,6 +24,10 @@ export interface AgendaItem {
   start: Date;
   end: Date;
   allDay: boolean;
+  /** The timetable slot behind a class. */
+  meeting?: TimetableMeeting;
+  /** The calendar entry behind an event. */
+  uid?: string;
 }
 
 export function todayAgenda(
@@ -45,6 +49,7 @@ export function todayAgenda(
           start: o.start,
           end: o.end,
           allDay: false,
+          meeting: o.meeting,
         });
       }
     } catch {
@@ -64,6 +69,7 @@ export function todayAgenda(
         start: event.start,
         end: finish,
         allDay: event.isAllDay,
+        uid: event.uid,
       });
     }
   }

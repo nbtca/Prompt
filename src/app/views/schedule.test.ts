@@ -889,6 +889,15 @@ describe('scheduleView lifecycle', () => {
 
     const screen = (ctx: AppContext) => stripAnsi(scheduleView.render(ctx).join('\n'));
 
+    it('opens the slot picked on Home rather than the first of that course', async () => {
+      const { ctx, loading, pending } = await openDetailDuringRefresh();
+      const second = { ...meeting, weekday: 4 as const, location: 'C303' };
+      pending.resolve({ ...saved, meetings: [meeting, second] });
+      await loading;
+      expect(scheduleView.enter({ kind: 'class', meeting: second }, ctx)).toBe(true);
+      expect(screen(ctx)).toContain('C303');
+    });
+
     it('keeps the open detail and brings its data up to date', async () => {
       const { ctx, loading, pending } = await openDetailDuringRefresh();
       expect(screen(ctx)).toContain('A101');
