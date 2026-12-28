@@ -660,7 +660,7 @@
     "flagTimeout": "HTTP timeout (status)",
     "flagRetries": "Retry count (status)",
     "flagHeatmap": "Activity heatmap (events)",
-    "flagPlain": "Disable colors",
+    "flagPlain": "Disable colors; events prints one tab-separated line per event",
     "flagNoLogo": "Skip logo",
     "flagOneShot": "Do not read or save a login session",
     "flagNoSave": "Alias for --one-shot",

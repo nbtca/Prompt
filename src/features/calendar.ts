@@ -305,6 +305,15 @@ export function serializeEvents(events: Event[]): EventOutputItem[] {
   }));
 }
 
+/** One tab-separated line for scripts: start (`YYYY-MM-DD[ HH:MM]`), title, location. */
+export function eventRecord(event: Event): string {
+  const { startDate: start, time } = event;
+  const month = String(start.getMonth() + 1).padStart(2, '0');
+  const day = String(start.getDate()).padStart(2, '0');
+  const date = `${start.getFullYear()}-${month}-${day}`;
+  return [time ? `${date} ${time}` : date, event.title, event.location].join('\t');
+}
+
 export function renderEventsTable(
   events: Event[],
   options?: { color?: boolean; width?: number },

@@ -660,7 +660,7 @@
     "flagTimeout": "HTTP 超时时间（status）",
     "flagRetries": "重试次数（status）",
     "flagHeatmap": "活动热力图 (events)",
-    "flagPlain": "禁用颜色",
+    "flagPlain": "禁用颜色；events 每行输出一个活动，字段用制表符分隔",
     "flagNoLogo": "跳过 Logo",
     "flagOneShot": "不读取或保存登录状态",
     "flagNoSave": "--one-shot 的别名",

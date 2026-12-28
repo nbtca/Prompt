@@ -91,7 +91,7 @@ nbtca update
 
 运行 `nbtca --help` 可以看到所有参数。任何命令加上 `--plain` 都会输出不带颜色的文本。
 
-运行 `nbtca help events` 可以查看单个命令的参数和示例。
+运行 `nbtca help events` 可以查看单个命令的参数和示例。`nbtca events --plain` 每行输出一个活动，依次是开始时间、名称和地点，中间用制表符分隔，方便交给 `cut` 和 `awk`。
 
 ### 命令提示符
 

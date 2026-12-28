@@ -59,7 +59,11 @@ const COMMANDS: readonly Command[] = [
       '--subscribe',
       '--open',
     ],
-    examples: ['nbtca events --week', 'nbtca events --search=NWDC --next=3'],
+    examples: [
+      'nbtca events --week',
+      'nbtca events --search=NWDC --next=3',
+      'nbtca events --plain | cut -f2',
+    ],
   },
   {
     name: 'docs',

@@ -115,6 +115,8 @@ Run `nbtca --help` for every flag. Add `--plain` to any command for output
 without color.
 
 Run `nbtca help events` for the flags and examples of one command.
+`nbtca events --plain` prints one event per line as start, title, and location,
+separated by tabs, ready for `cut` and `awk`.
 
 ### Shell prompt
 

@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import { createCalendar, parseCalendar, type CalendarEvent } from '@nbtca/nbtcal';
 import {
   toDisplayEvent,
+  eventRecord,
   loadRecentCalendar,
   renderEventsTable,
   renderCountdownBanner,
@@ -488,6 +489,18 @@ describe('tidyCjkSpacing', () => {
 
   it('leaves ASCII brackets and plain text alone', () => {
     expect(tidyCjkSpacing('Hackathon (draft)')).toBe('Hackathon (draft)');
+  });
+});
+
+describe('eventRecord', () => {
+  it('prints the full date, title, and location between tabs', () => {
+    const event = toDisplayEvent(makeEvent({ title: 'A\tB' }));
+    expect(eventRecord(event)).toBe('2025-06-17 10:00\tA B\tRoom 101');
+  });
+
+  it('leaves the time out for an all-day event', () => {
+    const event = toDisplayEvent(makeEvent({ isAllDay: true }));
+    expect(eventRecord(event)).toBe('2025-06-17\tTest Event\tRoom 101');
   });
 });
 

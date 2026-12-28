@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import { main } from './main.js';
 import {
   calendarNeedsCheck,
+  eventRecord,
   loadRecentCalendar,
   renderEventsTable,
   serializeEvents,
@@ -247,7 +248,12 @@ async function runEventsCommand(flags: Set<string>): Promise<void> {
     return;
   }
 
-  const useColor = !flags.has('--plain') && isTty(process.stdout.isTTY);
+  if (flags.has('--plain')) {
+    process.stdout.write(events.map((event) => `${eventRecord(event)}\n`).join(''));
+    return;
+  }
+
+  const useColor = isTty(process.stdout.isTTY);
   const width = terminalWidth();
   console.log(
     renderEventsTable(events, {

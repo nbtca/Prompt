@@ -133,6 +133,12 @@ node -e '
   const events = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   if (events.length !== 1 || events[0]?.uid !== "cli-contract-sentinel") process.exit(1);
 ' "$legal_events_file"
+recent_events="$(NODE_OPTIONS='--import=data:text/javascript,globalThis.fetch=()=>process.exit(70)' node dist/index.js events --plain)"
+expected_event="$(node -e 'const day = process.argv[1]; process.stdout.write([`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, "CLI contract sentinel", "fixture"].join("\t"))' "$future_date")"
+if [[ "$recent_events" != "$expected_event" ]]; then
+  echo "events --plain did not print one tab-separated line from the saved calendar" >&2
+  exit 1
+fi
 assert_help_for() {
   local command="$1"
   shift
