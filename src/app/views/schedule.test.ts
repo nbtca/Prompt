@@ -506,6 +506,45 @@ describe('scheduleView — hub navigation', () => {
     expect(out).toContain(t().timetable.hubLogout);
   });
 
+  it('starts on the next class, and the arrows go from class to class across free days', async () => {
+    const cls = (courseName: string, weekday: 1 | 4, period: number) => ({
+      sourceId: null,
+      courseName,
+      teacherNames: [],
+      location: null,
+      weekday,
+      startPeriod: period,
+      endPeriod: period,
+      weeks: [1],
+      kind: 'regular' as const,
+    });
+    vi.useFakeTimers({ now: new Date('2026-09-07T09:00:00+08:00'), toFake: ['Date'] });
+    try {
+      const ctx = await loadIntoHub({
+        periods: [
+          { period: 1, label: null, start: '08:00', end: '08:45' },
+          { period: 2, label: null, start: '08:55', end: '09:40' },
+          { period: 5, label: null, start: '13:30', end: '14:15' },
+        ],
+        meetings: [cls('Early', 1, 1), cls('Ongoing', 1, 2), cls('Late', 4, 5)],
+      });
+      const opened = (): string => {
+        scheduleView.handleKey('\r', ctx);
+        const page = scheduleView.page();
+        scheduleView.handleBack(ctx);
+        return page;
+      };
+      expect(opened()).toBe('meetingDetail|Ongoing');
+      scheduleView.handleKey('\x1b[B', ctx);
+      expect(opened()).toBe('meetingDetail|Late');
+      scheduleView.handleKey('\x1b[A', ctx);
+      scheduleView.handleKey('\x1b[A', ctx);
+      expect(opened()).toBe('meetingDetail|Early');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('logs out via the "x" shortcut', async () => {
     const ctx = await loadIntoHub();
     scheduleView.handleKey('x', ctx);

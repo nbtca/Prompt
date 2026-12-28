@@ -21,6 +21,7 @@ import {
   type ScheduleViewState,
 } from './schedule-render.js';
 import {
+  cursorOnDay,
   handleGridKey,
   todayGridCursor,
   KEY_ARROW_LEFT,
@@ -1114,7 +1115,7 @@ export const scheduleView = {
           state = {
             ...state,
             viewWeek: turn.week,
-            gridCursor: { ...cursor, weekday: turn.weekday },
+            gridCursor: cursorOnDay(schedule, turn.week, turn.weekday, cursor.period),
           };
           return;
         }
