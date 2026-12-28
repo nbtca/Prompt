@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import { createCalendar, parseCalendar, type CalendarEvent } from '@nbtca/nbtcal';
 import {
   toDisplayEvent,
+  eventRecord,
+  loadRecentCalendar,
   renderEventsTable,
   renderCountdownBanner,
   renderEventBrief,
@@ -18,6 +20,7 @@ import { resetIconCache } from '../core/icons.js';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { saveFeedCache } from './calendar-store.js';
 
 beforeAll(() => {
   setLanguage('en');
@@ -486,5 +489,43 @@ describe('tidyCjkSpacing', () => {
 
   it('leaves ASCII brackets and plain text alone', () => {
     expect(tidyCjkSpacing('Hackathon (draft)')).toBe('Hackathon (draft)');
+  });
+});
+
+describe('eventRecord', () => {
+  it('prints the full date, title, and location between tabs', () => {
+    const event = toDisplayEvent(makeEvent({ title: 'A\tB' }));
+    expect(eventRecord(event)).toBe('2025-06-17 10:00\tA B\tRoom 101');
+  });
+
+  it('leaves the time out for an all-day event', () => {
+    const event = toDisplayEvent(makeEvent({ isAllDay: true }));
+    expect(eventRecord(event)).toBe('2025-06-17\tTest Event\tRoom 101');
+  });
+});
+
+describe('loadRecentCalendar', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('asks the network only once the saved feed is older than the limit', async () => {
+    const hour = 3_600_000;
+    vi.stubEnv('XDG_STATE_HOME', mkdtempSync(join(tmpdir(), 'nbtca-recent-')));
+    const fetchMock = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    saveFeedCache('calendar-feed', {
+      text: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\nEND:VCALENDAR\r\n',
+      validators: {},
+    });
+
+    expect((await loadRecentCalendar(hour)).stale).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    vi.useFakeTimers({ now: Date.now() + hour + 1000, toFake: ['Date'] });
+    expect((await loadRecentCalendar(hour)).stale).toBe(true);
+    expect(fetchMock).toHaveBeenCalled();
   });
 });

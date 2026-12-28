@@ -92,6 +92,7 @@ see every change since your version and update in place, or skip that version.
 ## Commands
 
 Every command reads cached data when it can, so most of them work offline.
+`nbtca events` asks the network only when the saved calendar is over an hour old.
 
 ```text
 nbtca                                      open the full-screen client
@@ -112,6 +113,10 @@ nbtca update
 
 Run `nbtca --help` for every flag. Add `--plain` to any command for output
 without color.
+
+Run `nbtca help events` for the flags and examples of one command.
+`nbtca events --plain` prints one event per line as start, title, and location,
+separated by tabs, ready for `cut` and `awk`.
 
 ### Shell prompt
 

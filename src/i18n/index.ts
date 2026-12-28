@@ -604,6 +604,11 @@ export interface Translations {
     cmdToday: string;
     cmdRemind: string;
     flagShell: string;
+    flagBefore: string;
+    examples: string;
+    aliases: string;
+    didYouMean: string;
+    commandHelpHint: string;
   };
   prompt: {
     endsIn: string;

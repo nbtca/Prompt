@@ -133,6 +133,25 @@ node -e '
   const events = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   if (events.length !== 1 || events[0]?.uid !== "cli-contract-sentinel") process.exit(1);
 ' "$legal_events_file"
+recent_events="$(NODE_OPTIONS='--import=data:text/javascript,globalThis.fetch=()=>process.exit(70)' node dist/index.js events --plain)"
+expected_event="$(node -e 'const day = process.argv[1]; process.stdout.write([`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, "CLI contract sentinel", "fixture"].join("\t"))' "$future_date")"
+if [[ "$recent_events" != "$expected_event" ]]; then
+  echo "events --plain did not print one tab-separated line from the saved calendar" >&2
+  exit 1
+fi
+assert_help_for() {
+  local command="$1"
+  shift
+  if [[ "$(node dist/index.js "$@")" != *"nbtca $command [flags]"* ]]; then
+    echo "nbtca $* did not print help for $command" >&2
+    exit 1
+  fi
+}
+assert_help_for events events --help
+assert_help_for events events -h
+assert_help_for events help event
+assert_help_for today today -h
+assert_fails_with command-suggestion 'Did you mean `nbtca events`?' node dist/index.js evnts --json
 assert_fails_with status-interval-format '--interval=<' node dist/index.js status --watch --interval=3.5
 assert_fails_with status-timeout-format '--timeout=<' node dist/index.js status --timeout=1000ms
 assert_fails_with status-retries-format '--retries=<' node dist/index.js status --retries=1x

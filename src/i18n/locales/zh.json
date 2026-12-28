@@ -649,7 +649,7 @@
     "flagHelp": "显示帮助",
     "flagOpen": "在浏览器中打开（URL 命令）",
     "flagSubscribe": "输出社团日历的订阅地址，配合 --open 交给日历应用（events）",
-    "flagJson": "JSON 输出（events, status）",
+    "flagJson": "JSON 输出",
     "flagToday": "仅显示今日（events）",
     "flagWeek": "本周活动",
     "flagMonth": "本月活动",
@@ -660,7 +660,7 @@
     "flagTimeout": "HTTP 超时时间（status）",
     "flagRetries": "重试次数（status）",
     "flagHeatmap": "活动热力图 (events)",
-    "flagPlain": "禁用颜色",
+    "flagPlain": "禁用颜色；events 每行输出一个活动，字段用制表符分隔",
     "flagNoLogo": "跳过 Logo",
     "flagOneShot": "不读取或保存登录状态",
     "flagNoSave": "--one-shot 的别名",
@@ -683,7 +683,12 @@
     "cmdPrompt": "为 shell 提示符输出正在上或即将开始的课",
     "cmdToday": "今天还剩的课和活动",
     "cmdRemind": "保持运行，在上课和活动开始前提醒",
-    "flagShell": "输出接入 fish、zsh、bash 或 tmux 的配置"
+    "flagShell": "输出接入 fish、zsh、bash 或 tmux 的配置",
+    "flagBefore": "提前几分钟提醒（remind）",
+    "examples": "示例:",
+    "aliases": "别名：{names}",
+    "didYouMean": "你是不是想运行 `{command}`？",
+    "commandHelpHint": "运行 `nbtca help <命令>` 查看单个命令的选项和示例。"
   },
   "prompt": {
     "endsIn": "还剩 {minutes} 分钟",
