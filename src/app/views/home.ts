@@ -4,13 +4,7 @@ import { isOwlHour } from '../../art/scene.js';
 import { FOUNDED } from '../../config/data.js';
 import { t, fmt, getCurrentLanguage } from '../../i18n/index.js';
 import { pickIcon } from '../../core/icons.js';
-import {
-  padEndV,
-  sanitizeTerminalLine,
-  truncate,
-  visualWidth,
-  wrapAnsiWithIndent,
-} from '../../core/text.js';
+import { sanitizeTerminalLine, wrapAnsiWithIndent } from '../../core/text.js';
 import {
   nextClassLine,
   peekSchedule,
@@ -31,6 +25,7 @@ import { formatClassCountdown } from '../../features/schedule-render.js';
 import type { View, AppContext, ViewStatus, ViewIntent } from '../view.js';
 import type { AmbientSpec } from '../ambient.js';
 import { offlineNotice, passiveFooterHint } from '../chrome.js';
+import { agendaRows, type AgendaRow } from '../agenda-rows.js';
 import { campusDateTime, campusIsoDate } from '@nbtca/nbtcal/timetable';
 import { addLocalDays, isoDayDifference } from '../../core/calendar-day.js';
 import { currentAcademicWindow } from '@nbtca/nbtcal';
@@ -76,37 +71,10 @@ function wrappedRenderedLines(line: string, cols: number): string[] {
 }
 
 const DAY_MS = 86_400_000;
-const MIN_TITLE_COLS = 12;
 const MIN_EVENT_ROWS = 3;
 const GREETING_MIN_ROWS = 19;
 
-type Row = { mark: string; when: string; title: string; place: string; note: string } & {
-  style: (value: string) => string;
-};
-
-/** Agenda rows with shared columns; the place, then the note, gives way when the width runs out. */
-function agendaRows(rows: readonly Row[], terminalCols: number): string[] {
-  const cols = bodyWidth(terminalCols);
-  const column = (values: readonly string[]) => Math.max(0, ...values.map(visualWidth));
-  const whenW = column(rows.map((row) => row.when));
-  const titleW = column(rows.map((row) => row.title));
-  const placeW = column(rows.map((row) => row.place));
-  return rows.map((row) => {
-    const head = `${space.indent}${row.mark} ${type.hint(padEndV(row.when, whenW))}  `;
-    const place = placeW > 0 ? `   ${type.muted(padEndV(row.place, placeW))}` : '';
-    const note = row.note ? `   ${row.note}` : '';
-    const tail = [place + note, note, ''].find(
-      (candidate) =>
-        visualWidth(head) + Math.min(titleW, MIN_TITLE_COLS) + visualWidth(candidate) <= cols,
-    );
-    const room = Math.max(1, cols - visualWidth(head) - visualWidth(tail ?? ''));
-    const title = truncate(row.title, room, pickIcon('…', '...'));
-    const line = `${head}${row.style(tail ? padEndV(title, Math.min(titleW, room)) : title)}${tail ?? ''}`;
-    return line.trimEnd();
-  });
-}
-
-function agendaRow(item: AgendaItem, now: Date, selected: boolean, next: boolean): Row {
+function agendaRow(item: AgendaItem, now: Date, selected: boolean, next: boolean): AgendaRow {
   const trans = t();
   const isEvent = item.kind === 'event';
   const live = !item.allDay && item.start <= now;
@@ -288,7 +256,7 @@ export function layoutHome(
       items.map(({ item, target }) =>
         agendaRow(item, now, target !== undefined && target.key === selected, item === next),
       ),
-      cols,
+      bodyWidth(cols),
     );
     const pushRows = (from: number, to: number): void => {
       items.slice(from, to).forEach(({ target }, index) => {

@@ -84,7 +84,6 @@ export interface Translations {
     jumpBack: string;
   };
   calendar: {
-    recurringLegend: string;
     helpHeatmapMove: string;
     helpHeatmapOpen: string;
     loading: string;
@@ -106,7 +105,6 @@ export interface Translations {
       title: string;
       legendLess: string;
       legendMore: string;
-      inspect: string;
       dayCount: string;
       dayEmpty: string;
     };
@@ -130,11 +128,7 @@ export interface Translations {
     next: string;
     recentActivity: string;
     moreEvents: string;
-    browse: string;
-    next30Days: string;
     startingNow: string;
-    thisWeek: string;
-    thisMonth: string;
     search: string;
     searchPrompt: string;
     searchPlaceholder: string;
@@ -146,7 +140,6 @@ export interface Translations {
     recurringLabel: string;
     inPrefix: string;
     searchNoResultsFor: string;
-    noEventsInRange: string;
     endedLabel: string;
     duration: {
       days: string;

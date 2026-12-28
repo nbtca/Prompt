@@ -7,9 +7,10 @@ import {
   type TimetableMeeting,
   type Weekday,
 } from '@nbtca/nbtcal/timetable';
-import { c, type, space, glyph, MAX_FRAME_COLS } from '../../core/theme.js';
+import { type, space, glyph, MAX_FRAME_COLS } from '../../core/theme.js';
 import { pickIcon } from '../../core/icons.js';
 import { t, fmt } from '../../i18n/index.js';
+import { renderShortcutLines, type HubShortcut } from '../shortcut-strip.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import type { TextField } from '../fields/text-field.js';
 import {
@@ -116,13 +117,6 @@ function hintLines(label: string, cols: number): string[] {
   return wrappedIndentedLines(label, cols, type.hint);
 }
 
-export interface HubShortcut {
-  key: string;
-  label: string;
-  showKey?: boolean;
-  warn?: boolean;
-}
-
 export function hubShortcuts(tt: Timetable): HubShortcut[] {
   const trans = t();
   const shortcuts: HubShortcut[] = [
@@ -145,37 +139,6 @@ export function hubShortcuts(tt: Timetable): HubShortcut[] {
   }
   shortcuts.push({ key: 'x', label: trans.timetable.hubLogout });
   return shortcuts;
-}
-
-function renderShortcutLines(
-  shortcuts: readonly HubShortcut[],
-  cols: number,
-  compact = false,
-): string[] {
-  const available = Math.max(1, lineBudget(cols) - visualWidth(space.indent));
-  const parts = shortcuts.map((shortcut) => {
-    const text = compact
-      ? shortcut.showKey === false
-        ? `[${shortcut.key}] ${shortcut.label}`
-        : `[${shortcut.key}]`
-      : shortcut.showKey === false
-        ? `[${shortcut.label}]`
-        : `[${shortcut.key}] ${shortcut.label}`;
-    return shortcut.warn ? c.warn(text) : type.hint(text);
-  });
-  const lines: string[] = [];
-  let current = '';
-  for (const part of parts) {
-    const next = current ? `${current}  ${part}` : part;
-    if (current && visualWidth(next) > available) {
-      lines.push(`${space.indent}${current}`);
-      current = part;
-    } else {
-      current = next;
-    }
-  }
-  if (current) lines.push(`${space.indent}${current}`);
-  return lines;
 }
 
 function hubPreGridLines(
