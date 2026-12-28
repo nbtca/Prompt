@@ -3,7 +3,6 @@ import { marked } from 'marked';
 import { renderDocs, type DocsViewState } from './docs-render.js';
 import { ListField } from '../fields/list-field.js';
 import { TextField } from '../fields/text-field.js';
-import { offlineNotice } from '../chrome.js';
 import { setLanguage, t } from '../../i18n/index.js';
 import { resetIconCache } from '../../core/icons.js';
 import { stripAnsi, visualWidth } from '../../core/text.js';
@@ -22,21 +21,6 @@ describe('renderDocs', () => {
   it('loading mode shows a loading hint', () => {
     const out = stripAnsi(renderDocs({ mode: 'loading' }).join('\n'));
     expect(out.trim().length).toBeGreaterThan(0);
-  });
-
-  it('opens a stale sections list with the shared offline notice', () => {
-    const sectionsField = new ListField({ options: [{ value: 'guide', label: 'Guide' }] });
-    const lines = renderDocs({ mode: 'sections', sectionsField, stale: true }, 80, 30);
-    expect(lines.slice(0, 2)).toEqual(offlineNotice(80));
-  });
-
-  it('sections mode renders the sections list field', () => {
-    const sectionsField = new ListField({
-      title: 'Docs',
-      options: [{ value: 'tutorial', label: 'Tutorial' }],
-    });
-    const out = stripAnsi(renderDocs({ mode: 'sections', sectionsField }).join('\n'));
-    expect(out).toContain('Tutorial');
   });
 
   it('files mode renders the files list field', () => {
@@ -71,7 +55,6 @@ describe('renderDocs', () => {
         options: [{ value: 'item', label, hint }],
       });
     const states: DocsViewState[] = [
-      { mode: 'sections', sectionsField: createField() },
       { mode: 'files', filesField: createField() },
       { mode: 'archivedGroups', archivedGroupsField: createField() },
       { mode: 'archivedFiles', archivedFilesField: createField() },
@@ -180,15 +163,12 @@ describe('renderDocs', () => {
     (language, errorMessage) => {
       setLanguage(language);
       try {
-        const sectionsField = new ListField({
-          title: 'Documentation',
-          options: [{ value: 'retry', label: 'Retry' }],
-        });
+        const hubItems = [{ value: 'guide', label: 'Guide', recent: false, contents: [] }];
         const states: DocsViewState[] = [
           { mode: 'loading' },
           { mode: 'readerLoading' },
           { mode: 'error', errorMessage },
-          { mode: 'sections', errorMessage, sectionsField },
+          { mode: 'sections', errorMessage, hubItems },
         ];
 
         for (const state of states) {
@@ -210,11 +190,11 @@ describe('renderDocs', () => {
     ['Documentation request failed', 'Return to document categories'],
     ['文档请求处理失败，请稍后重试', '返回文档分类列表'],
   ])('shares six rows between an error and its selected action', (errorMessage, label) => {
-    const sectionsField = new ListField({
+    const filesField = new ListField({
       title: 'Documentation',
       options: [{ value: 'back', label }],
     });
-    const lines = renderDocs({ mode: 'sections', errorMessage, sectionsField }, 20, 6);
+    const lines = renderDocs({ mode: 'files', errorMessage, filesField }, 20, 6);
     const text = lines.map(stripAnsi).join('').replace(/\s/g, '');
 
     expect(lines.length).toBeLessThanOrEqual(6);

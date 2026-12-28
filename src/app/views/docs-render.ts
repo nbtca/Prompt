@@ -2,6 +2,7 @@ import { type, space, bodyEdge, glyph } from '../../core/theme.js';
 import { fmt, t } from '../../i18n/index.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import { offlineNotice } from '../chrome.js';
+import { renderDocsHub, type DocsHubItem } from './docs-hub-render.js';
 import type { TextField } from '../fields/text-field.js';
 import type { DocLink } from '../../features/docs.js';
 import { visualWidth, wrapAnsiWithIndent } from '../../core/text.js';
@@ -31,6 +32,8 @@ export interface DocsViewState {
   errorField?: ListField;
   stale?: boolean;
   sectionsField?: ListField;
+  /** What the front page lists, in the order of `sectionsField`. */
+  hubItems?: readonly DocsHubItem[];
   filesField?: ListField;
   archivedGroupsField?: ListField;
   archivedFilesField?: ListField;
@@ -64,8 +67,6 @@ function renderReader(render: (width: number, wide: number) => string[], cols: n
 
 function listFieldForState(state: DocsViewState): ListField | undefined {
   switch (state.mode) {
-    case 'sections':
-      return state.sectionsField;
     case 'files':
       return state.filesField;
     case 'archivedGroups':
@@ -78,6 +79,7 @@ function listFieldForState(state: DocsViewState): ListField | undefined {
       return state.readerLinksField;
     case 'error':
       return state.errorField;
+    case 'sections':
     case 'loading':
     case 'readerLoading':
     case 'search':
@@ -113,16 +115,16 @@ export function renderDocs(
     case 'loading':
       lines = loadingStateLines(trans.common.loading, cols, bodyRows);
       break;
-    case 'sections': {
-      const context = state.stale ? offlineNotice(cols) : [];
-      if (Number.isFinite(bodyRows)) {
-        state.sectionsField?.setMaxVisible(Math.max(1, Math.floor(bodyRows) - context.length - 1));
-      }
-      lines = state.sectionsField
-        ? renderListFieldWithContext(context, state.sectionsField, bodyRows, cols)
-        : [];
-      break;
-    }
+    case 'sections':
+      return renderDocsHub(
+        {
+          items: state.hubItems ?? [],
+          selected: state.sectionsField?.selectedIndex ?? 0,
+          notice: [...(state.stale ? offlineNotice(cols) : []), ...errorContext],
+        },
+        bodyRows,
+        cols,
+      );
     case 'files':
       lines =
         state.filesField?.render(bodyRows, cols) ??

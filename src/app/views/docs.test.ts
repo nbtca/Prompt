@@ -352,8 +352,7 @@ describe('docsView', () => {
     const { docsView: freshDocsView } = await import('./docs.js');
     const ctx = fakeCtx();
     await freshDocsView.load(ctx);
-    freshDocsView.handleKey('\x1b[B', ctx);
-    freshDocsView.handleKey('\r', ctx);
+    freshDocsView.handleKey('s', ctx);
     freshDocsView.handleKey('printer', ctx);
     freshDocsView.handleKey('\r', ctx);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -389,8 +388,7 @@ describe('docsView', () => {
     try {
       setFreshLanguage('zh');
       await freshDocsView.load(ctx);
-      freshDocsView.handleKey('\x1b[B', ctx);
-      freshDocsView.handleKey('\r', ctx);
+      freshDocsView.handleKey('s', ctx);
       freshDocsView.handleKey('o', ctx);
       freshDocsView.handleKey('\r', ctx);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -599,8 +597,7 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     const lifecycle = new AbortController();
     const ctx = { ...fakeCtx(), signal: lifecycle.signal } satisfies AppContext;
     await freshDocsView.load(ctx);
-    freshDocsView.handleKey('\x1b[B', ctx);
-    freshDocsView.handleKey('\r', ctx);
+    freshDocsView.handleKey('s', ctx);
     freshDocsView.handleKey('late', ctx);
     freshDocsView.handleKey('\r', ctx);
     const renders = ctx.rerender.mock.calls.length;
@@ -644,6 +641,8 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
   });
 
   it('shows stored document titles at once instead of filenames', async () => {
+    const ctx = fakeCtx();
+    await freshDocsView.load(ctx);
     peekListedDocsMock.mockReturnValueOnce({
       complete: true,
       docs: [
@@ -663,8 +662,6 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
         },
       ],
     });
-    const ctx = fakeCtx();
-    await freshDocsView.load(ctx);
     freshDocsView.handleKey('\r', ctx);
 
     const out = stripAnsi(freshDocsView.render(ctx).join('\n'));
@@ -675,6 +672,8 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
 
   it('lets summaries fill a wide terminal in one aligned column', async () => {
     const summary = 'Practical workstation skills for every new member, from shells to editors';
+    const ctx = { ...fakeCtx(), size: { rows: 40, cols: 120 }, bodyRows: 35 };
+    await freshDocsView.load(ctx);
     peekListedDocsMock.mockReturnValueOnce({
       complete: true,
       docs: [
@@ -688,8 +687,6 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
         },
       ],
     });
-    const ctx = { ...fakeCtx(), size: { rows: 40, cols: 120 }, bodyRows: 35 };
-    await freshDocsView.load(ctx);
     freshDocsView.handleKey('\r', ctx);
 
     const lines = stripAnsi(freshDocsView.render(ctx).join('\n')).split('\n');
@@ -702,10 +699,6 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
   it('keeps unknown titles as placeholders and swaps in each title as it arrives', async () => {
     let resolveMetadata!: (section: DocSection) => void;
     let reportDoc!: (index: number, doc: ListedDoc) => void;
-    peekListedDocsMock.mockImplementationOnce((items) => ({
-      docs: items.map((item) => ({ ...item, title: '' })),
-      complete: false,
-    }));
     fetchSectionMetadataMock.mockImplementationOnce(
       (_section, _signal, onDoc) =>
         new Promise((resolve) => {
@@ -714,7 +707,13 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
         }),
     );
     const ctx = fakeCtx();
-    await openTutorialFiles(ctx);
+    await freshDocsView.load(ctx);
+    peekListedDocsMock.mockImplementationOnce((items) => ({
+      docs: items.map((item) => ({ ...item, title: '' })),
+      complete: false,
+    }));
+    freshDocsView.handleKey('\r', ctx);
+    await flush();
     const early = stripAnsi(freshDocsView.render(ctx).join('\n'));
     expect(early).not.toContain('Os Skills');
     expect(early).toContain('…');
@@ -802,8 +801,7 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     );
     const ctx = fakeCtx();
     await freshDocsView.load(ctx);
-    freshDocsView.handleKey('\x1b[B', ctx);
-    freshDocsView.handleKey('\r', ctx);
+    freshDocsView.handleKey('s', ctx);
     freshDocsView.handleKey('o', ctx);
     freshDocsView.handleKey('\r', ctx);
 
@@ -831,8 +829,7 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
   it('runs the root browser action outside the full-screen app', async () => {
     const ctx = fakeCtx();
     await freshDocsView.load(ctx);
-    freshDocsView.handleKey('\x1b[F', ctx);
-    freshDocsView.handleKey('\r', ctx);
+    freshDocsView.handleKey('b', ctx);
     await flush();
 
     expect(ctx.runClassic).toHaveBeenCalledTimes(1);
@@ -843,9 +840,7 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     fetchSectionsMock.mockClear();
     const ctx = fakeCtx();
     await freshDocsView.load(ctx);
-    freshDocsView.handleKey('\x1b[F', ctx);
-    freshDocsView.handleKey('\x1b[A', ctx);
-    freshDocsView.handleKey('\r', ctx);
+    freshDocsView.handleKey('r', ctx);
     await flush();
 
     expect(clearDocsCacheMock).toHaveBeenCalledTimes(1);
@@ -973,20 +968,34 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     );
     const ctx = fakeCtx();
     await freshDocsView.load(ctx);
-    freshDocsView.handleKey('\x1b[B', ctx);
-    freshDocsView.handleKey('\r', ctx);
+    freshDocsView.handleKey('s', ctx);
     freshDocsView.handleKey('git', ctx);
     freshDocsView.handleKey('\r', ctx);
     report(12, 245);
     expect(stripAnsi(freshDocsView.render(ctx).join('\n'))).toContain('12 of 245');
   });
 
-  it('keeps an overflow cue on a short docs menu', async () => {
+  it('keeps the actions in reach on a short docs page', async () => {
     const ctx = { ...fakeCtx(), size: { rows: 12, cols: 40 }, bodyRows: 4 };
     await freshDocsView.load(ctx);
     const lines = stripAnsi(freshDocsView.render(ctx).join('\n')).split('\n');
     expect(lines.length).toBeLessThanOrEqual(4);
-    expect(lines.at(-1)).toContain('more below');
+    expect(lines[0]).toContain('→ Guide');
+    expect(lines.at(-1)).toContain('[s]');
+  });
+
+  it('comes back to the section it opened', async () => {
+    fetchSectionsMock.mockResolvedValueOnce([
+      { key: 'guide', label: 'Guide', count: 0, files: [] },
+      { key: 'repair', label: 'Repair', count: 0, files: [] },
+    ]);
+    const ctx = fakeCtx();
+    await freshDocsView.load(ctx);
+    freshDocsView.handleKey('\x1b[B', ctx);
+    freshDocsView.handleKey('\r', ctx);
+    await flush();
+    expect(freshDocsView.handleBack(ctx)).toBe(true);
+    expect(stripAnsi(freshDocsView.render(ctx).join('\n'))).toMatch(/→ Repair/u);
   });
 
   it('keeps the current document and navigation stack when an internal link fails to load', async () => {
@@ -1088,9 +1097,10 @@ describe('docsView native reader (no shell-out to less/glow)', () => {
     freshDocsView.handleBack(ctx);
 
     const out = stripAnsi(freshDocsView.render(ctx).join('\n'));
-    expect(out).toMatch(/→ \S+ OS Skills\s+Recently read/u);
+    expect(out).toMatch(/\S+ OS Skills\s+Recently read\n +→ Guide/u);
 
     loadDocForReaderMock.mockClear();
+    freshDocsView.handleKey('\x1b[A', ctx);
     freshDocsView.handleKey('\r', ctx);
     await flush();
     expect(loadDocForReaderMock).toHaveBeenCalledWith(
