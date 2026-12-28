@@ -445,8 +445,8 @@ describe('scheduleView — hub navigation', () => {
     expect(view()).not.toContain('Week two only');
     for (let day = 1; day <= 7; day++) scheduleView.handleKey('\x1b[C', ctx);
     expect(view()).toContain(t().timetable.weekNext);
-    expect(view()).toContain('Week two only');
-    expect(view()).toContain('9/14');
+    expect(view()).toContain('[Week two');
+    for (const day of ['Mon 9/14', 'Tue 9/15', 'Sun 9/20']) expect(view()).toContain(day);
     scheduleView.handleKey('\x1b[D', ctx);
     expect(view()).toContain(t().timetable.hubWeek);
     scheduleView.handleKey('\x1b[C', ctx);

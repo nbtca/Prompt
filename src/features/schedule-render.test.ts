@@ -26,6 +26,7 @@ import { resetIconCache } from '../core/icons.js';
 import { campusDateTime } from '@nbtca/nbtcal/timetable';
 import { stripAnsi, visualWidth } from '../core/text.js';
 import { bodyEdge, space } from '../core/theme.js';
+import { setTerminalColors } from '../core/palette.js';
 
 beforeAll(() => {
   setLanguage('en');
@@ -369,9 +370,9 @@ describe('renderWeekGrid', () => {
       );
       expect(out).toContain(longName);
       const header = lineAt(out.split('\n'), 0);
-      const [monday = '', tuesday = ''] = header.slice(space.indent.length + 14).split(' | ');
-      expect(visualWidth(monday)).toBeLessThan(visualWidth(longName) / 2);
-      expect(visualWidth(tuesday)).toBe(visualWidth(longName));
+      const [monday, tuesday, wednesday] = ['Mon', 'Tue', 'Wed'].map((day) => header.indexOf(day));
+      expect(Number(tuesday) - Number(monday)).toBeLessThan(visualWidth(longName) / 2);
+      expect(Number(wednesday) - Number(tuesday)).toBeGreaterThan(visualWidth(longName));
       done();
     });
 
@@ -407,7 +408,7 @@ describe('renderWeekGrid', () => {
         ),
       );
       const row = findLine(out.split('\n'), (line) => line.trim().startsWith('08:00'));
-      expect(row).toMatch(/08:00-08:45 {3,}Advanced/);
+      expect(row).toMatch(/08:00-08:45 {3}\|Advanced/);
       done();
     });
 
@@ -490,30 +491,25 @@ describe('renderWeekGrid', () => {
     done();
   });
 
-  describe('a vertical separator marks the boundary between adjacent weekday columns', () => {
-    it('shows a separator between every pair of adjacent columns, on every row', () => {
-      const out = stripAnsi(renderWeekGrid([], periods, 1, campusDateTime('2026-09-07', '09:00')));
-      const lines = out.split('\n').filter((l) => l.trim().length > 0);
-      for (const line of lines) {
-        expect((line.match(/\|/g) ?? []).length).toBe(6); // 6 separators between 7 columns
-      }
-      done();
-    });
+  it('leaves free time blank so that only classes carry marks', () => {
+    const out = stripAnsi(renderWeekGrid([], periods, 1, campusDateTime('2026-09-07', '09:00')));
+    const rows = out.split('\n').slice(1);
+    expect(rows.map((row) => row.replace(/[\d:-]/g, '').trim())).toEqual(['', '', '', '']);
+    done();
   });
 
-  describe('cell content is centered within each column, not left-anchored', () => {
-    it('centers a short empty-cell glyph within a wide column', () => {
+  describe('column positions', () => {
+    it('leaves a free cell empty in a wide column', () => {
       const out = stripAnsi(
         renderWeekGrid([], periods, 1, campusDateTime('2026-09-07', '09:00'), 200),
       );
       const lines = out.split('\n');
       const row = findLine(lines, (line) => line.trim().startsWith('08:00'));
-      const mondayCell = row.slice(space.indent.length + 12, row.indexOf('|'));
-      expect(mondayCell).toMatch(/^\s+/);
+      expect(row.trim()).toBe('08:00-08:45');
       done();
     });
 
-    it('centers the weekday header label within its column', () => {
+    it('starts the weekday header after the time column', () => {
       const out = stripAnsi(
         renderWeekGrid([], periods, 1, campusDateTime('2026-09-07', '09:00'), 200),
       );
@@ -687,8 +683,8 @@ describe('renderWeekGrid', () => {
         expect(row(plain)).not.toContain('…');
         expect(row(cursor)).toContain('[Calculus]');
         expect(visualWidth(row(cursor))).toBeLessThanOrEqual(bodyEdge(100));
-        const bars = (line: string) => [...line.matchAll(/\|/g)].map((match) => match.index);
-        expect(bars(row(cursor))).toEqual(bars(row(plain)));
+        const names = (line: string) => [...line.matchAll(/Calculus/g)].map((match) => match.index);
+        expect(names(row(cursor))).toEqual(names(row(plain)));
         done();
       },
     );
@@ -725,8 +721,68 @@ describe('renderWeekGrid gap marker', () => {
   });
   it('does not insert a separator between adjacent periods', () => {
     const out = stripAnsi(renderWeekGrid([], periods, 1, campusDateTime('2026-09-07', '09:00')));
-    const lines = out.split('\n').filter((l) => l.trim().length > 0);
+    const lines = out.split('\n');
     expect(lines.length).toBe(1 + periods.length * 2);
+    done();
+  });
+});
+
+describe('renderWeekGrid blocks', () => {
+  const now = campusDateTime('2026-09-07', '07:00');
+  const long = '习近平新时代中国特色社会主义';
+
+  it('wraps a long name over the block and puts the place on the line after it', () => {
+    const lines = stripAnsi(
+      renderWeekGrid([mk({ courseName: long, location: 'sl707' })], periods, 1, now, 80),
+    ).split('\n');
+    const cells = lines.slice(1).map((line) => line.split('|')[1]?.trimEnd());
+    expect(cells.join('')).toBe(`${long}sl707`);
+    done();
+  });
+
+  it('keeps the spaces of an English name it has to cut', () => {
+    const meeting = mk({ courseName: 'Topics in Distributed Systems Design', endPeriod: 1 });
+    const busy = ([2, 3, 4, 5, 6, 7] as const).map((weekday) => ({ ...meeting, weekday }));
+    const lines = stripAnsi(renderWeekGrid([meeting, ...busy], periods, 1, now, 120)).split('\n');
+    expect(lines[1]?.split('|')[1]?.trimEnd()).toMatch(/^Topics i/);
+    done();
+  });
+
+  it('gives each period one line in the dense grid', () => {
+    const timetable: Timetable = {
+      term: { academicYear: '2026', semester: '3' },
+      meetings: [mk({ location: 'sl707' })],
+      unresolvedItems: [],
+      periods,
+      calendarDays: [],
+      warnings: [],
+      fetchedAt: new Date('2026-08-01T00:00:00Z'),
+    };
+    const lines = stripAnsi(
+      renderTimetableWeekGrid(timetable, 1, now, 80, undefined, undefined, true),
+    ).split('\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toMatch(/^ {3}08:00 {2}\|Math/);
+    expect(lines[2]).toMatch(/^ {3}08:55 {2}\|sl707/);
+    done();
+  });
+
+  it('fills every line of a block to the same width', () => {
+    const level = chalk.level;
+    chalk.level = 3;
+    setTerminalColors({ fg: [255, 255, 255], bg: [0, 0, 0] });
+    try {
+      const rows = renderWeekGrid([mk({ weekday: 3 })], periods, 1, now, 100)
+        .split('\n')
+        .slice(1);
+      const fills = rows.map((row) => /\x1b\[48;2;[\d;]+m(.*)\x1b\[49m/.exec(row)?.[1] ?? '');
+      expect(fills).toHaveLength(4);
+      expect(new Set(fills.map((fill) => visualWidth(stripAnsi(fill)))).size).toBe(1);
+      expect(visualWidth(stripAnsi(fills[0] ?? ''))).toBeGreaterThan('Room 201'.length);
+    } finally {
+      setTerminalColors(undefined);
+      chalk.level = level;
+    }
     done();
   });
 });
@@ -1555,6 +1611,14 @@ describe('renderWeekAgenda', () => {
     }
     expect(findLine(lines, (line) => line.includes('Math'))).toContain('Room 201');
     expect(findLine(lines, (line) => line.includes('Physics'))).toContain('08:55');
+  });
+
+  it('marks the periods of each class at the end of the line when there is room', () => {
+    const lines = renderWeekAgenda(agendaTimetable, 1, monday, 80).map(stripAnsi);
+    expect(findLine(lines, (line) => line.includes('Math'))).toMatch(/Room 201 {3}#-$/);
+    expect(findLine(lines, (line) => line.includes('Physics'))).toMatch(/Lab 3 {6}-#$/);
+    const narrow = renderWeekAgenda(agendaTimetable, 1, monday, 44).map(stripAnsi);
+    expect(findLine(narrow, (line) => line.includes('Math'))).toMatch(/Room 201$/);
   });
 
   it('points at the class under the cursor', () => {

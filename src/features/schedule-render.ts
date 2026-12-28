@@ -12,7 +12,16 @@ import { countdownParts, isCountdownUrgent, type Countdown } from './calendar-qu
 import type { StudentExam } from '@nbtca/nbtcal/academic';
 import type { CourseProgress } from './course-progress.js';
 import { termSchedule } from './school-days.js';
-import { c, type, space, glyph, MAX_FRAME_COLS, bodyWidth } from '../core/theme.js';
+import {
+  c,
+  type,
+  space,
+  glyph,
+  MAX_FRAME_COLS,
+  bodyWidth,
+  raised,
+  selectionWash,
+} from '../core/theme.js';
 import { pickIcon } from '../core/icons.js';
 import { padEndV, truncate, visualWidth, wrapAnsiToVisualWidth } from '../core/text.js';
 import { addLocalDays, parseLocalMonday } from '../core/calendar-day.js';
@@ -341,14 +350,7 @@ function minutesOf(hhmm: string): number {
   return hours * 60 + minutes;
 }
 
-function centerInWidth(text: string, width: number): string {
-  const pad = Math.max(0, width - visualWidth(text));
-  const left = Math.floor(pad / 2);
-  const right = pad - left;
-  return ' '.repeat(left) + text + ' '.repeat(right);
-}
-
-const MIN_COL_WIDTH = 8;
+const MIN_COL_WIDTH = 6;
 
 function spreadWidths(ideal: readonly number[], available: number): number[] {
   const widths = [...ideal];
@@ -387,6 +389,7 @@ function shrinkWidths(
 }
 
 const GRID_SEP_W = 3;
+const GRID_GAP_W = 2;
 const GRID_CURSOR_TAIL_W = 1;
 
 interface GridMetrics {
@@ -426,7 +429,7 @@ function weekGridMetrics(
       (max, m) => Math.max(max, m.location ? visualWidth(m.location) : 0),
       0,
     );
-    return Math.max(nameW, locW, headerWidths[i] ?? 0, MIN_COL_WIDTH);
+    return Math.max(nameW + 1, locW + 1, headerWidths[i] ?? 0, MIN_COL_WIDTH);
   });
   return {
     rowHeadW,
@@ -444,10 +447,29 @@ export function weekGridFullWidth(
 ): number {
   const { rowHeadW, totalIdealColW } = weekGridMetrics(timetable, weekNumber, now, weekOneMonday);
   return (
-    visualWidth(space.indent) * 2 + rowHeadW + totalIdealColW + 6 * GRID_SEP_W + GRID_CURSOR_TAIL_W
+    visualWidth(space.indent) * 2 + rowHeadW + totalIdealColW + 6 * GRID_GAP_W + GRID_CURSOR_TAIL_W
   );
 }
 
+/** The course name wrapped over a block's lines, leaving one for the place when there are two or more. */
+function blockText(
+  meeting: TimetableMeeting,
+  width: number,
+  height: number,
+): { name: string[]; place: string } {
+  const place = height > 1 && meeting.location ? clip(meeting.location, width) : '';
+  const room = Math.max(1, height - (place ? 1 : 0));
+  const wrapped = wrapAnsiToVisualWidth(meeting.courseName, width);
+  if (wrapped.length <= room) return { name: wrapped, place };
+  const name = wrapped.slice(0, room - 1);
+  const rest = name.reduce(
+    (text, line) => text.slice(line.length).trimStart(),
+    meeting.courseName.trimStart(),
+  );
+  return { name: [...name, clip(rest, width)], place };
+}
+
+/** Draws classes as blocks on a week grid. A dense grid gives each period one line instead of two and shows only start times. */
 export function renderWeekGrid(
   timetable: Timetable,
   weekNumber: number,
@@ -455,102 +477,91 @@ export function renderWeekGrid(
   cols = 80,
   cursor?: { weekday: number; period: number },
   weekOneMonday?: string,
+  dense = false,
 ): string {
   const schedule = termSchedule(timetable, weekOneMonday);
   const byDay = meetingsByDay(schedule, weekNumber);
   const dates = weekDates(weekOneMonday, weekNumber);
   const todayWd = todayInWeek(schedule.weekdayAt(now), dates, now);
-  const periods = timetable.periods;
   const todayMark = pickIcon('•', '*');
-  const connector = pickIcon('│', '|');
-  const emptyGlyph = pickIcon('·', '.');
-  const sepGlyph = pickIcon('│', '|');
-  const gap = ` ${sepGlyph} `;
-  const sep = type.muted(gap);
-  const { rowHeadW, idealColWidths, headerWidths, totalIdealColW } = weekGridMetrics(
-    timetable,
-    weekNumber,
-    now,
-    weekOneMonday,
-  );
-  const availableForCols = Math.max(
+  const edge = pickIcon('▌', '|');
+  const metrics = weekGridMetrics(timetable, weekNumber, now, weekOneMonday);
+  const { idealColWidths, headerWidths, totalIdealColW } = metrics;
+  const gapW = dense ? 1 : GRID_GAP_W;
+  const rowHeadW = dense ? '00:00'.length + GRID_GAP_W : metrics.rowHeadW;
+  const available = Math.max(
     0,
-    lineBudget(cols) - visualWidth(space.indent) - rowHeadW - 6 * GRID_SEP_W - GRID_CURSOR_TAIL_W,
+    lineBudget(cols) - visualWidth(space.indent) - rowHeadW - 6 * gapW - GRID_CURSOR_TAIL_W,
   );
   const colWidths =
-    totalIdealColW <= availableForCols
-      ? spreadWidths(idealColWidths, availableForCols)
-      : shrinkWidths(idealColWidths, headerWidths, availableForCols);
-  const totalW = rowHeadW + colWidths.reduce((a, b) => a + b, 0) + 6 * GRID_SEP_W;
+    totalIdealColW <= available
+      ? spreadWidths(idealColWidths, available)
+      : shrinkWidths(idealColWidths, headerWidths, available);
+  const gap = ' '.repeat(gapW);
 
-  const startingAt = (wd: number, period: number) =>
-    byDay[wd - 1]?.find((m) => m.startPeriod === period);
-  const continuingAt = (wd: number, period: number) =>
-    byDay[wd - 1]?.find((m) => m.startPeriod < period && period <= m.endPeriod);
-  const lines: string[] = [];
-  const blankHead = padEndV('', rowHeadW);
-
-  const headerCells = WEEKDAY_KEYS.map((_, i) => {
+  const header = WEEKDAY_KEYS.map((_, i) => {
     const wd = i + 1;
-    const d = `${weekdayShortLabel(wd)}${shortDate(dates[i])}`;
-    const label = wd === todayWd ? `${d}${todayMark}` : d;
-    const colWidth = colWidths[i] ?? 3;
-    const padded = centerInWidth(clip(label, colWidth), colWidth);
-    return wd === todayWd ? type.active(padded) : type.hint(padded);
-  }).join(sep);
-  lines.push(space.indent + blankHead + headerCells);
+    const colW = colWidths[i] ?? 3;
+    const day = `${weekdayShortLabel(wd)}${shortDate(dates[i])}${wd === todayWd ? todayMark : ''}`;
+    const label = padEndV(clip(day, colW), colW);
+    return wd === todayWd ? type.active(label) : type.hint(label);
+  }).join(gap);
+  const lines = [`${space.indent}${' '.repeat(rowHeadW)}${header}`];
 
-  const sorted = [...periods].sort((a, b) => a.period - b.period);
-  sorted.forEach((p, i) => {
-    const nameCells: string[] = [];
-    const locCells: string[] = [];
-    let widened = -1;
-    for (let wdIdx = 0; wdIdx < 7; wdIdx++) {
-      const wd = wdIdx + 1;
-      const colW = colWidths[wdIdx] ?? 3;
-      const isToday = wd === todayWd;
-      const isCursor = cursor?.weekday === wd && cursor.period === p.period;
-      const starting = startingAt(wd, p.period);
-      const isContinuation = !starting && continuingAt(wd, p.period);
+  const sorted = [...timetable.periods].sort((a, b) => a.period - b.period);
+  const rowsPerPeriod = dense ? 1 : 2;
 
-      const rawName = starting ? starting.courseName : isContinuation ? connector : emptyGlyph;
-      const rawLoc = starting ? (starting.location ?? '') : isContinuation ? connector : '';
-      const paddedName = centerInWidth(clip(rawName, colW), colW);
-      const paddedLoc = centerInWidth(clip(rawLoc, colW), colW);
-
-      if (isCursor) {
-        const wide = visualWidth(rawName) > colW - 2;
-        if (wide) widened = wdIdx;
-        const inner = wide ? colW : colW - 2;
-        nameCells.push(type.active(centerInWidth(`[${clip(rawName, inner)}]`, inner + 2)));
-        locCells.push(starting ? type.body(paddedLoc) : type.hint(paddedLoc));
-      } else if (starting) {
-        nameCells.push(isToday ? type.active(paddedName) : type.body(paddedName));
-        locCells.push(type.muted(paddedLoc));
-      } else {
-        nameCells.push(type.muted(paddedName));
-        locCells.push(type.muted(paddedLoc));
-      }
+  const cell = (wdIdx: number, period: number, row: number): string => {
+    const wd = wdIdx + 1;
+    const colW = colWidths[wdIdx] ?? 3;
+    const isCursor = row === 0 && cursor?.weekday === wd && cursor.period === period;
+    const meeting = byDay[wdIdx]?.find((m) => m.startPeriod <= period && period <= m.endPeriod);
+    if (!meeting) {
+      return isCursor
+        ? type.active(`[${pickIcon('·', '.')}]`) + ' '.repeat(Math.max(0, colW - 3))
+        : ' '.repeat(colW);
     }
-    const rowHead = type.hint(
-      padEndV(rangeLabel(p.start, p.end), rowHeadW - (widened === 0 ? 1 : 0)),
+    const block = sorted.filter(
+      (p) => meeting.startPeriod <= p.period && p.period <= meeting.endPeriod,
     );
-    const nameRow = nameCells
-      .map((cell, index) =>
-        index === 0
-          ? cell
-          : type.muted(gap.slice(index - 1 === widened ? 1 : 0, index === widened ? 2 : 3)) + cell,
-      )
-      .join('');
-    lines.push(space.indent + rowHead + nameRow);
-    lines.push(space.indent + blankHead + locCells.join(sep));
-
-    const next = sorted[i + 1];
-    if (next && minutesOf(next.start) - minutesOf(p.end) > GAP_THRESHOLD_MINUTES) {
-      lines.push(space.indent + type.muted(pickIcon('╌', '-').repeat(totalW)));
+    const line = block.findIndex((p) => p.period === period) * rowsPerPeriod + row;
+    const { name, place } = blockText(meeting, colW - 1, block.length * rowsPerPeriod);
+    const text = name[line] ?? (line === name.length ? place : '');
+    const isToday = wd === todayWd;
+    if (isCursor) {
+      return type.active(padEndV(`[${text}]`, colW));
     }
+    const style = line >= name.length ? type.muted : isToday ? type.active : type.body;
+    const content = `${isToday ? c.brand(edge) : type.muted(edge)}${style(padEndV(clip(text, colW - 1), colW - 1))}`;
+    return isToday ? selectionWash(content) : raised(content);
+  };
+
+  sorted.forEach((p, i) => {
+    for (let row = 0; row < rowsPerPeriod; row++) {
+      const time = row > 0 ? '' : dense ? p.start : rangeLabel(p.start, p.end);
+      const cells = WEEKDAY_KEYS.map((_, wdIdx) => {
+        const drawn = cell(wdIdx, p.period, row);
+        const over = visualWidth(drawn) - (colWidths[wdIdx] ?? 3);
+        return wdIdx === 6 ? drawn : drawn + ' '.repeat(Math.max(0, gapW - over));
+      }).join('');
+      lines.push(`${space.indent}${type.hint(padEndV(time, rowHeadW))}${cells}`);
+    }
+    const next = sorted[i + 1];
+    if (next && minutesOf(next.start) - minutesOf(p.end) > GAP_THRESHOLD_MINUTES) lines.push('');
   });
   return lines.join('\n');
+}
+
+/** One mark per period of the day, with a space where the timetable breaks for lunch or dinner. */
+function periodBar(meeting: TimetableMeeting, periods: readonly TimetablePeriod[]): string {
+  return periods
+    .map((p, i) => {
+      const next = periods[i + 1];
+      const breaks = next && minutesOf(next.start) - minutesOf(p.end) > GAP_THRESHOLD_MINUTES;
+      const busy = meeting.startPeriod <= p.period && p.period <= meeting.endPeriod;
+      return (busy ? glyph.barFilled() : glyph.sep()) + (breaks ? ' ' : '');
+    })
+    .join('');
 }
 
 export function renderWeekAgenda(
@@ -587,6 +598,11 @@ export function renderWeekAgenda(
     ...schedule.meetingsInWeek(weekNumber).map((m) => visualWidth(m.courseName)),
   );
   const lines: string[] = [];
+  const sortedPeriods = [...timetable.periods].sort((a, b) => a.period - b.period);
+  const placeColW = Math.max(
+    0,
+    ...schedule.meetingsInWeek(weekNumber).map((m) => visualWidth(m.location ?? '')),
+  );
 
   WEEKDAY_KEYS.forEach((_, i) => {
     const wd = i + 1;
@@ -650,7 +666,13 @@ export function renderWeekAgenda(
           ? `${nameStyle(m)(padEndV(m.courseName, nameW))}   ${type.muted(location)}`
           : nameStyle(m)(clip(m.courseName, Math.max(1, nameRoom)));
       const timeStyle = isOver(wd, m) && !isSelected(m) ? type.muted : type.hint;
-      lines.push(`${head(row)}${timeStyle(time)}${body}`);
+      const bar = periodBar(m, sortedPeriods);
+      const barColumn = nameColW + (placeColW > 0 ? 3 + placeColW : 0) + 3;
+      const showsBar = time === ranged && barColumn + visualWidth(bar) <= nameRoom;
+      const barStyle = isOver(wd, m) ? type.muted : wd === todayWd ? c.brand : type.hint;
+      lines.push(
+        `${head(row)}${timeStyle(time)}${showsBar ? padEndV(body, barColumn) + barStyle(bar) : body}`,
+      );
     });
   });
   for (const course of timetable.untimedCourses ?? []) {
