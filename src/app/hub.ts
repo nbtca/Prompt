@@ -4,8 +4,10 @@ import { bodyWidth, glyph, space, type } from '../core/theme.js';
 import { fmt, t } from '../i18n/index.js';
 import { renderShortcutLines, type HubShortcut } from './shortcut-strip.js';
 
-const SPLIT_MIN_COLS = 100;
+export const SPLIT_MIN_COLS = 100;
 const PANE_GAP = 3;
+/** What the bar between the panes takes, with its gaps. */
+export const PANE_DIVIDER = PANE_GAP * 2 + 1;
 const PREVIEW_ROWS = 14;
 /** Rows left under the panes in a tall window for the page's picture. */
 const PICTURE_ROWS = 12;
@@ -47,6 +49,26 @@ function cut(lines: readonly string[], height: number): string[] {
   return [...lines.slice(0, Math.max(0, height - 1)), type.hint(more)];
 }
 
+/** The list with the preview beside it, `height` rows over the full width. */
+export function besidePanes(
+  list: readonly string[],
+  listWidth: number,
+  preview: (width: number) => string[],
+  height: number,
+  cols: number,
+): string[] {
+  const bar = type.muted(glyph.bar());
+  const gap = ' '.repeat(PANE_GAP);
+  const beside = cut(preview(cols - listWidth - PANE_DIVIDER), height);
+  // Padded to the full width, so the page's picture never lands inside the preview.
+  return Array.from({ length: height }, (_, index) =>
+    padEndV(
+      `${padEndV(list[index] ?? '', listWidth)}${gap}${bar}${gap}${beside[index] ?? ''}`,
+      cols,
+    ),
+  );
+}
+
 /**
  * A tab's front page: a list with the page's actions under it, and in a wide window a preview of
  * the selected item beside it. The height does not depend on the selection.
@@ -72,9 +94,7 @@ export function renderHub(hub: Hub, bodyRows: number, terminalCols: number): str
     { top: [], strip: [] },
   ];
   const { top, strip } = layouts.find(
-    (layout) =>
-      layout.top.length + layout.strip.length + least <= room &&
-      layout.strip.every((line) => visualWidth(line) <= terminalCols),
+    (layout) => layout.top.length + layout.strip.length + least <= room,
   ) ?? { top: [], strip: [] };
   const free = Math.max(1, room - top.length - strip.length);
 
@@ -90,16 +110,6 @@ export function renderHub(hub: Hub, bodyRows: number, terminalCols: number): str
   );
   const list = windowed(listed, selected, height);
   const listWidth = Math.max(...listed.map(visualWidth), ...list.map(visualWidth));
-  const bar = type.muted(glyph.bar());
-  const gap = ' '.repeat(PANE_GAP);
-  const width = cols - listWidth - PANE_GAP * 2 - visualWidth(glyph.bar());
-  const preview = cut(hub.preview(width), height);
-  // Padded to the full width, so the page's picture never lands inside the preview.
-  const panes = Array.from({ length: height }, (_, index) =>
-    padEndV(
-      `${padEndV(list[index] ?? '', listWidth)}${gap}${bar}${gap}${preview[index] ?? ''}`,
-      cols,
-    ),
-  );
+  const panes = besidePanes(list, listWidth, (width) => hub.preview(width), height, cols);
   return [...top, ...panes, ...strip];
 }

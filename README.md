@@ -41,12 +41,12 @@ together in time order, and then tomorrow. `nbtca today` prints the same list in
 ![The full week grid, with today highlighted](.github/screenshots/week.webp)
 
 **Read your timetable, exams, and grades.** The Schedule tab shows the week as
-a list or a full grid. Press `a` for exam arrangements and `c` for grades. A
-grade published since your last look stays hidden as `▒▒▒ new` until you open
-it. Press `e` to export the timetable as `.ics` for any calendar app, `r` for
-a term recap near the end of term, and `y` for a year in review that adds up
-every term of the calendar year. `nbtca recap` opens the year in review
-directly.
+a list or a full grid, and `w` turns to other weeks. Press `a` for exam
+arrangements and `c` for grades. A grade published since your last look stays
+hidden as `▒▒▒ new` until you open it. Press `m` for the rest: a term recap
+near the end of term, a year in review that adds up every term of the calendar
+year, and an export as `.ics` for any calendar app. `nbtca recap` opens the
+year in review directly.
 
 **Follow the club.** Events lists what is coming up in the next 30 days and
 counts down to the next event. In a wide window, the selected event's details

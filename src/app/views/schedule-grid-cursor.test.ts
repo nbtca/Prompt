@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import type { Timetable, TimetableMeeting, TimetablePeriod } from '@nbtca/nbtcal/timetable';
+import type {
+  Timetable,
+  TimetableMeeting,
+  TimetablePeriod,
+  Weekday,
+} from '@nbtca/nbtcal/timetable';
+import { termSchedule } from '../../features/school-days.js';
 import {
-  defaultGridCursor,
-  moveCursorWeekday,
-  moveCursorPeriod,
+  todayGridCursor,
   handleGridKey,
+  KEY_ARROW_DOWN,
+  KEY_ARROW_LEFT,
   KEY_ARROW_RIGHT,
+  KEY_ARROW_UP,
   KEY_ENTER_CR,
 } from './schedule-grid-cursor.js';
 
@@ -29,70 +36,86 @@ function mk(o: Partial<TimetableMeeting>): TimetableMeeting {
   };
 }
 
-describe('defaultGridCursor', () => {
-  it("defaults to today's weekday and the first defined period", () => {
-    expect(defaultGridCursor(3, periods)).toEqual({ weekday: 3, period: 1 });
+function timetableOf(...meetings: TimetableMeeting[]): Timetable {
+  return {
+    term: { academicYear: '2026', semester: '3' },
+    meetings,
+    unresolvedItems: [],
+    periods,
+    calendarDays: [],
+    warnings: [],
+    fetchedAt: new Date('2026-08-01T00:00:00Z'),
+  };
+}
+
+const WEEK_ONE = '2026-09-07';
+
+describe('todayGridCursor', () => {
+  const at = (iso: string, ...meetings: TimetableMeeting[]) =>
+    todayGridCursor(
+      termSchedule(timetableOf(...meetings), WEEK_ONE),
+      periods,
+      new Date(`${iso}+08:00`),
+    );
+  const early = mk({ weekday: 1, startPeriod: 1, endPeriod: 1 });
+  const late = mk({ weekday: 1, startPeriod: 3, endPeriod: 3 });
+  const friday = mk({ weekday: 5, startPeriod: 2, endPeriod: 2 });
+
+  it('starts on the class in progress, then on the next one', () => {
+    expect(at('2026-09-07T08:44', early, late, friday)).toEqual({ weekday: 1, period: 1 });
+    expect(at('2026-09-07T08:45', early, late, friday)).toEqual({ weekday: 1, period: 3 });
+    expect(at('2026-09-07T20:00', early, late, friday)).toEqual({ weekday: 5, period: 2 });
   });
-  it('falls back to Monday on a weekend', () => {
-    expect(defaultGridCursor(6, periods)).toEqual({ weekday: 1, period: 1 });
-    expect(defaultGridCursor(7, periods)).toEqual({ weekday: 1, period: 1 });
-    expect(defaultGridCursor(6, periods, true)).toEqual({ weekday: 6, period: 1 });
+  it('stays on today once the classes of the week are over', () => {
+    expect(at('2026-09-11T20:00', early, friday)).toEqual({ weekday: 5, period: 2 });
   });
-  it('uses the lowest period number when the period table starts above 1', () => {
-    const laterPeriods = [{ period: 3, label: null, start: '10:00', end: '10:45' }];
-    expect(defaultGridCursor(1, laterPeriods)).toEqual({ weekday: 1, period: 3 });
+  it('goes back to Monday on a weekend without classes', () => {
+    expect(at('2026-09-12T10:00', late)).toEqual({ weekday: 1, period: 3 });
+  });
+  it('starts on the first class of the preview before the term', () => {
+    expect(at('2026-09-04T10:00', friday)).toEqual({ weekday: 5, period: 2 });
+  });
+  it('uses the first period when the week has no classes', () => {
+    expect(at('2026-09-09T10:00')).toEqual({ weekday: 3, period: 1 });
   });
 });
 
-describe('moveCursorWeekday', () => {
-  it('moves left/right within [1,7]', () => {
-    expect(moveCursorWeekday({ weekday: 3, period: 1 }, -1)).toEqual({ weekday: 2, period: 1 });
-    expect(moveCursorWeekday({ weekday: 3, period: 1 }, 1)).toEqual({ weekday: 4, period: 1 });
+describe('moving the cursor', () => {
+  const tt = timetableOf(
+    mk({ weekday: 1, startPeriod: 1, endPeriod: 2 }),
+    mk({ weekday: 1, startPeriod: 3, endPeriod: 3 }),
+    mk({ weekday: 4, startPeriod: 2, endPeriod: 2 }),
+    mk({ weekday: 5, startPeriod: 1, endPeriod: 1, weeks: [2] }),
+  );
+  const press = (key: string, weekday: Weekday, period: number) =>
+    handleGridKey(key, { weekday, period }, tt, 1, WEEK_ONE);
+  const to = (weekday: Weekday, period: number) => ({
+    kind: 'moveCursor',
+    cursor: { weekday, period },
+  });
+
+  it('goes down and up from class to class, over free periods and days', () => {
+    expect(press(KEY_ARROW_DOWN, 1, 2)).toEqual(to(1, 3));
+    expect(press(KEY_ARROW_DOWN, 1, 3)).toEqual(to(4, 2));
+    expect(press(KEY_ARROW_UP, 4, 2)).toEqual(to(1, 3));
+    expect(press(KEY_ARROW_UP, 1, 3)).toEqual(to(1, 1));
+  });
+  it('stops at the first and the last class of the week', () => {
+    expect(press(KEY_ARROW_UP, 1, 2)).toEqual(to(1, 2));
+    expect(press(KEY_ARROW_DOWN, 4, 2)).toEqual(to(4, 2));
+  });
+  it('leaves a free day for the nearest class in that direction', () => {
+    expect(press(KEY_ARROW_DOWN, 2, 1)).toEqual(to(4, 2));
+    expect(press(KEY_ARROW_UP, 2, 1)).toEqual(to(1, 3));
+  });
+  it('lands on the closest class of the next day, and keeps the period on a free day', () => {
+    expect(press(KEY_ARROW_RIGHT, 3, 3)).toEqual(to(4, 2));
+    expect(press(KEY_ARROW_LEFT, 2, 2)).toEqual(to(1, 1));
+    expect(press(KEY_ARROW_RIGHT, 1, 3)).toEqual(to(2, 3));
   });
   it('does not wrap past Monday or Sunday', () => {
-    expect(moveCursorWeekday({ weekday: 1, period: 1 }, -1)).toEqual({ weekday: 1, period: 1 });
-    expect(moveCursorWeekday({ weekday: 7, period: 1 }, 1)).toEqual({ weekday: 7, period: 1 });
-  });
-});
-
-describe('moveCursorPeriod', () => {
-  it('moves to the previous/next defined period', () => {
-    expect(moveCursorPeriod({ weekday: 1, period: 2 }, periods, -1)).toEqual({
-      weekday: 1,
-      period: 1,
-    });
-    expect(moveCursorPeriod({ weekday: 1, period: 2 }, periods, 1)).toEqual({
-      weekday: 1,
-      period: 3,
-    });
-  });
-  it('does not wrap past the first or last period', () => {
-    expect(moveCursorPeriod({ weekday: 1, period: 1 }, periods, -1)).toEqual({
-      weekday: 1,
-      period: 1,
-    });
-    expect(moveCursorPeriod({ weekday: 1, period: 3 }, periods, 1)).toEqual({
-      weekday: 1,
-      period: 3,
-    });
-  });
-  it('is a no-op when the period table is empty', () => {
-    expect(moveCursorPeriod({ weekday: 1, period: 1 }, [], 1)).toEqual({ weekday: 1, period: 1 });
-  });
-  it('uses table lookup, not period±1 arithmetic, with non-contiguous periods', () => {
-    const nonContiguousPeriods: TimetablePeriod[] = [
-      { period: 1, label: null, start: '08:00', end: '08:45' },
-      { period: 3, label: null, start: '10:00', end: '10:45' },
-      { period: 5, label: null, start: '13:00', end: '13:45' },
-    ];
-    expect(moveCursorPeriod({ weekday: 1, period: 1 }, nonContiguousPeriods, 1)).toEqual({
-      weekday: 1,
-      period: 3,
-    });
-    expect(moveCursorPeriod({ weekday: 1, period: 5 }, nonContiguousPeriods, -1)).toEqual({
-      weekday: 1,
-      period: 3,
-    });
+    expect(press(KEY_ARROW_LEFT, 1, 3)).toEqual(to(1, 3));
+    expect(press(KEY_ARROW_RIGHT, 7, 1)).toEqual(to(7, 1));
   });
 });
 

@@ -7,9 +7,10 @@ import {
   type TimetableMeeting,
   type Weekday,
 } from '@nbtca/nbtcal/timetable';
-import { type, space, glyph, MAX_FRAME_COLS } from '../../core/theme.js';
+import { bodyWidth, type, space, glyph, MAX_FRAME_COLS } from '../../core/theme.js';
 import { pickIcon } from '../../core/icons.js';
 import { t, fmt } from '../../i18n/index.js';
+import { besidePanes, PANE_DIVIDER, SPLIT_MIN_COLS } from '../hub.js';
 import { renderShortcutLines, type HubShortcut } from '../shortcut-strip.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import type { TextField } from '../fields/text-field.js';
@@ -60,6 +61,7 @@ export type ScheduleMode =
   | 'week'
   | 'termDensity'
   | 'termPicker'
+  | 'more'
   | 'unresolved'
   | 'meetingDetail'
   | 'recap'
@@ -76,6 +78,7 @@ export interface ScheduleViewState {
   weekOneField?: TextField;
   termField?: ListField;
   termPickerNote?: string;
+  moreField?: ListField;
   key?: string;
   term?: AcademicTerm;
   weekOne?: string;
@@ -117,40 +120,46 @@ function hintLines(label: string, cols: number): string[] {
   return wrappedIndentedLines(label, cols, type.hint);
 }
 
+/** The actions named under the timetable: what is used through the term, then the way to the rest. */
 export function hubShortcuts(tt: Timetable): HubShortcut[] {
   const trans = t();
   const shortcuts: HubShortcut[] = [
-    { key: 'w', label: trans.timetable.hubFullGrid },
-    { key: 't', label: trans.timetable.hubTermDensity },
-    { key: 'r', label: trans.recap.title },
-    { key: 'y', label: trans.recap.yearShortcut },
-    { key: 's', label: trans.timetable.hubSwitchTerm },
-    { key: 'e', label: trans.timetable.hubExport },
+    { key: 'w', label: trans.timetable.hubBrowseWeeks },
     { key: 'a', label: trans.records.exams },
     { key: 'c', label: trans.records.grades },
   ];
   if (tt.unresolvedItems.length > 0) {
     shortcuts.push({
       key: 'u',
-      label: `${pickIcon('⚠', '!')} ${tt.unresolvedItems.length}`,
-      showKey: false,
+      label: `${pickIcon('⚠', '!')} ${trans.timetable.hubUnresolved} ${tt.unresolvedItems.length}`,
       warn: true,
     });
   }
-  shortcuts.push({ key: 'x', label: trans.timetable.hubLogout });
+  shortcuts.push({ key: 'm', label: trans.timetable.hubMore });
   return shortcuts;
 }
 
-function hubPreGridLines(
-  state: ScheduleViewState,
-  now: Date,
-  cols: number,
-): {
+/** The occasional actions, listed on the page behind `m`. Their keys work on the hub too. */
+export function moreShortcuts(): HubShortcut[] {
+  const trans = t();
+  return [
+    { key: 'r', label: trans.recap.title },
+    { key: 'y', label: trans.recap.yearShortcut },
+    { key: 't', label: trans.timetable.hubTermDensity },
+    { key: 'e', label: trans.timetable.hubExport },
+    { key: 's', label: trans.timetable.hubSwitchTerm },
+    { key: 'x', label: trans.timetable.hubLogout },
+  ];
+}
+
+interface HubHead {
   inlineLines: string[];
   fallbackLines: string[];
   week: number;
   tt: Timetable;
-} | null {
+}
+
+function hubPreGridLines(state: ScheduleViewState, now: Date, cols: number): HubHead | null {
   const trans = t();
   const tt = state.timetable;
   if (!tt || !state.weekOne) return null;
@@ -241,9 +250,30 @@ function renderDayFallback(
   ];
 }
 
-interface HubWeek {
-  lines: string[];
-  grid: boolean;
+const MIN_CLASS_PANE_COLS = 36;
+
+/** The agenda with the class under the cursor beside it, where the window is wide enough. */
+function agendaWithClass(
+  state: ScheduleViewState,
+  tt: Timetable,
+  week: number,
+  now: Date,
+  terminalCols: number,
+): string[] {
+  const { gridCursor: cursor, weekOne } = state;
+  const agenda = (cols: number) => renderWeekAgenda(tt, week, now, cols, cursor, false, weekOne);
+  if (terminalCols < SPLIT_MIN_COLS || !Number.isFinite(terminalCols)) return agenda(terminalCols);
+  const cols = bodyWidth(terminalCols);
+  const list = agenda(cols - PANE_DIVIDER - MIN_CLASS_PANE_COLS);
+  const meeting =
+    cursor && termSchedule(tt, weekOne).meetingAt(week, cursor.weekday, cursor.period);
+  const preview = (width: number): string[] =>
+    meeting
+      ? classDetail(state, tt, meeting, now, width + visualWidth(space.indent)).map((line) =>
+          line.startsWith(space.indent) ? line.slice(space.indent.length) : line,
+        )
+      : [];
+  return besidePanes(list, Math.max(...list.map(visualWidth)), preview, list.length, cols);
 }
 
 /**
@@ -261,31 +291,25 @@ function withFewerGaps(lines: readonly string[]): string[][] {
 }
 
 function renderHubWeek(
-  inlineLines: string[],
-  fallbackLines: string[],
-  tt: Timetable,
-  weekOne: string | undefined,
-  week: number,
-  todayWd: Weekday,
+  state: ScheduleViewState,
+  { inlineLines, fallbackLines, tt, week }: HubHead,
   now: Date,
   rows: number,
   cols: number,
-  cursor: GridCursor | undefined,
-): HubWeek {
-  const layouts: [string[] | null, boolean][] = [
-    [fittingWeekGrid(tt, weekOne, week, now, rows, cols, cursor), true],
-    [renderWeekAgenda(tt, week, now, cols, cursor, false, weekOne), false],
+): string[] {
+  const { weekOne, gridCursor: cursor } = state;
+  const layouts = [
+    fittingWeekGrid(tt, weekOne, week, now, rows, cols, cursor),
+    agendaWithClass(state, tt, week, now, cols),
   ];
-  for (const [layout, grid] of layouts) {
+  for (const layout of layouts) {
     if (!layout) continue;
     for (const head of [...withFewerGaps(inlineLines), fallbackLines]) {
-      if (head.length + layout.length <= rows) return { lines: [...head, ...layout], grid };
+      if (head.length + layout.length <= rows) return [...head, ...layout];
     }
   }
-  return {
-    lines: [...fallbackLines, ...renderDayFallback(tt, weekOne, week, todayWd, now, cols, cursor)],
-    grid: false,
-  };
+  const today = createTimetableSchedule(tt).weekdayAt(now);
+  return [...fallbackLines, ...renderDayFallback(tt, weekOne, week, today, now, cols, cursor)];
 }
 
 function renderWeekBody(
@@ -344,66 +368,6 @@ function hubStatusLines(state: ScheduleViewState, cols: number): string[] {
   return state.statusMessage ? hintLines(state.statusMessage, cols) : [];
 }
 
-function layoutHub(
-  state: ScheduleViewState,
-  now: Date,
-  bodyRows: number,
-  cols: number,
-  shortcuts: readonly HubShortcut[],
-): HubWeek {
-  const pre = hubPreGridLines(state, now, cols);
-  const status = hubStatusLines(state, cols);
-  const rows = Math.max(0, Math.floor(bodyRows));
-
-  const build = (shortcutLines: string[], gap = true): HubWeek & { tail: string[] } => {
-    const tail: string[] = [];
-    if (gap && pre && (status.length > 0 || shortcutLines.length > 0)) tail.push('');
-    if (status.length > 0) {
-      tail.push(...status);
-      if (shortcutLines.length > 0) tail.push('');
-    }
-    tail.push(...shortcutLines);
-    const week = pre
-      ? renderHubWeek(
-          pre.inlineLines,
-          pre.fallbackLines,
-          pre.tt,
-          state.weekOne,
-          pre.week,
-          createTimetableSchedule(pre.tt).weekdayAt(now),
-          now,
-          rows - tail.length,
-          cols,
-          state.gridCursor,
-        )
-      : { lines: [], grid: false };
-    return { ...week, tail };
-  };
-
-  const labelled = renderShortcutLines(shortcuts, cols);
-  const full = build(labelled);
-  if (full.lines.length + full.tail.length <= rows) {
-    return { lines: [...full.lines, ...full.tail], grid: full.grid };
-  }
-  const tight = build(labelled, false);
-  if (rows - tight.tail.length >= MIN_HUB_CONTENT_ROWS) {
-    const content = tight.lines.filter((line) => line !== '');
-    return {
-      lines: [...content.slice(0, rows - tight.tail.length), ...tight.tail],
-      grid: tight.grid,
-    };
-  }
-
-  const compact = build(renderShortcutLines(shortcuts, cols, true));
-  if (compact.tail.length >= rows) {
-    return { lines: rows > 0 ? compact.tail.slice(-rows) : [], grid: false };
-  }
-  return {
-    lines: [...compact.lines.slice(0, rows - compact.tail.length), ...compact.tail],
-    grid: compact.grid,
-  };
-}
-
 function renderHubBody(
   state: ScheduleViewState,
   now: Date,
@@ -411,14 +375,38 @@ function renderHubBody(
   cols: number,
 ): string[] {
   const shortcuts = state.timetable ? hubShortcuts(state.timetable) : [];
-  const withGrid = layoutHub(
-    state,
-    now,
-    bodyRows,
-    cols,
-    shortcuts.filter((shortcut) => shortcut.key !== 'w'),
-  );
-  return withGrid.grid ? withGrid.lines : layoutHub(state, now, bodyRows, cols, shortcuts).lines;
+  const pre = hubPreGridLines(state, now, cols);
+  const status = hubStatusLines(state, cols);
+  const rows = Math.max(0, Math.floor(bodyRows));
+
+  const build = (shortcutLines: string[], gap = true): { lines: string[]; tail: string[] } => {
+    const tail: string[] = [];
+    if (gap && pre && (status.length > 0 || shortcutLines.length > 0)) tail.push('');
+    if (status.length > 0) {
+      tail.push(...status);
+      if (shortcutLines.length > 0) tail.push('');
+    }
+    tail.push(...shortcutLines);
+    const week = pre ? renderHubWeek(state, pre, now, rows - tail.length, cols) : [];
+    return { lines: week, tail };
+  };
+
+  const labelled = renderShortcutLines(shortcuts, cols);
+  const full = build(labelled);
+  if (full.lines.length + full.tail.length <= rows) {
+    return [...full.lines, ...full.tail];
+  }
+  const tight = build(labelled, false);
+  if (rows - tight.tail.length >= MIN_HUB_CONTENT_ROWS) {
+    const content = tight.lines.filter((line) => line !== '');
+    return [...content.slice(0, rows - tight.tail.length), ...tight.tail];
+  }
+
+  const compact = build(renderShortcutLines(shortcuts, cols, true));
+  if (compact.tail.length >= rows) {
+    return rows > 0 ? compact.tail.slice(-rows) : [];
+  }
+  return [...compact.lines.slice(0, rows - compact.tail.length), ...compact.tail];
 }
 
 export function termProgress(
@@ -538,6 +526,25 @@ export function examFor(
   );
 }
 
+function classDetail(
+  { weekOne, exams }: ScheduleViewState,
+  tt: Timetable,
+  meeting: TimetableMeeting,
+  now: Date,
+  cols: number,
+): string[] {
+  const progress = weekOne
+    ? courseProgress(tt, weekOne, meeting, now, cachedSchoolDays(weekOne))
+    : undefined;
+  return renderMeetingDetail(
+    meeting,
+    tt.periods,
+    cols,
+    progress,
+    examFor(exams, meeting, now),
+  ).split('\n');
+}
+
 export function renderSchedule(
   state: ScheduleViewState,
   now: Date,
@@ -604,6 +611,8 @@ export function renderSchedule(
         : [];
       return renderListFieldWithContext(note, state.termField, bodyRows, cols);
     }
+    case 'more':
+      return state.moreField?.render(bodyRows, cols) ?? [];
     case 'unresolved':
       return [
         heading(trans.timetable.unresolvedTitle),
@@ -619,21 +628,7 @@ export function renderSchedule(
     }
     case 'meetingDetail':
       return state.detailMeeting && state.timetable
-        ? renderMeetingDetail(
-            state.detailMeeting,
-            state.timetable.periods,
-            cols,
-            state.weekOne
-              ? courseProgress(
-                  state.timetable,
-                  state.weekOne,
-                  state.detailMeeting,
-                  now,
-                  cachedSchoolDays(state.weekOne),
-                )
-              : undefined,
-            examFor(state.exams, state.detailMeeting, now),
-          ).split('\n')
+        ? classDetail(state, state.timetable, state.detailMeeting, now, cols)
         : [hint(trans.timetable.genericError)];
     case 'error':
       return hintLines(state.errorMessage ?? trans.timetable.genericError, cols);

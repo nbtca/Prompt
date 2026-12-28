@@ -17,12 +17,14 @@ import { TextField } from '../fields/text-field.js';
 import {
   renderSchedule,
   hubShortcuts,
+  moreShortcuts,
   termProgress,
   type ScheduleViewState,
 } from './schedule-render.js';
 import {
   handleGridKey,
   todayGridCursor,
+  cursorOnDay,
   KEY_ARROW_LEFT,
   KEY_ARROW_RIGHT,
   KEY_ENTER_CR,
@@ -657,6 +659,102 @@ function logout(ctx: AppContext): void {
   void goToPublic(ctx, generation);
 }
 
+function runHubAction(
+  key: string,
+  tt: Timetable,
+  hubKey: string,
+  hubWeekOne: string,
+  ctx: AppContext,
+): void {
+  if (key === 'a' || key === 'c') {
+    void openStudentRecords(ctx, key === 'a' ? 'exams' : 'grades');
+    return;
+  }
+  if (key === 'w') {
+    state = { ...state, mode: 'week' };
+    return;
+  }
+  if (key === 't') {
+    state = { ...state, mode: 'termDensity' };
+    return;
+  }
+  if (key === 'r') {
+    const recap = termRecap(tt, hubWeekOne, new Date(), countClubEvents());
+    if (!recap) {
+      state = { ...state, statusMessage: t().recap.empty };
+      delete state.exportedPath;
+      return;
+    }
+    showRecap(recap);
+    return;
+  }
+  if (key === 'y') {
+    void openYearRecap(ctx);
+    return;
+  }
+  if (key === 'u') {
+    state = { ...state, mode: 'unresolved' };
+    return;
+  }
+  if (key === 's') {
+    const options = relevantTerms(catalog).map((tm) => ({
+      value: `${tm.academicYear}:${tm.semester}`,
+      label: tm.academicYearLabel,
+      ...(tm.current ? { hint: t().common.current } : {}),
+    }));
+    const note =
+      options.length > 0
+        ? undefined
+        : session
+          ? t().timetable.noTerms
+          : t().timetable.termPickerNeedsLogin;
+    if (!session && options.length === 0) {
+      options.push({ value: '__login__', label: t().timetable.termPickerLoginAction });
+    }
+    options.push({ value: '__back__', label: t().common.back });
+    state = {
+      ...state,
+      mode: 'termPicker',
+      ...(note === undefined ? {} : { termPickerNote: note }),
+      termField: new ListField({
+        ...(note === undefined ? { title: t().timetable.hubSwitchTerm } : {}),
+        options,
+        maxVisible: computeMaxVisible(ctx.bodyRows),
+      }),
+    };
+    return;
+  }
+  if (key === 'e') {
+    try {
+      const schoolDays = cachedSchoolDays(hubWeekOne);
+      const ics = timetableToIcs(tt, {
+        weekOneMonday: hubWeekOne,
+        ...(schoolDays ? { schoolDays } : {}),
+        calendarName: `NBT ${state.term?.academicYearLabel ?? ''}`,
+      });
+      const out = `timetable-${hubKey}.ics`;
+      writePrivateIcs(out, ics);
+      state = { ...state, exportedPath: path.resolve(out), exportedAt: startConfirmation() };
+      delete state.statusMessage;
+    } catch (error) {
+      state = { ...state, statusMessage: safeMessage(error) };
+      delete state.exportedPath;
+    }
+    return;
+  }
+  if (key === 'm') {
+    const options = moreShortcuts().map((action) => ({
+      value: action.key,
+      label: action.label,
+      hint: action.key,
+    }));
+    const title = t().timetable.hubMore;
+    state = { ...state, mode: 'more', moreField: new ListField({ title, options }) };
+    return;
+  }
+  if (key === 'x') logout(ctx);
+}
+
 export const scheduleView = {
   id: 'schedule',
   title: t().timetable.menuEntry,
@@ -798,7 +896,8 @@ export const scheduleView = {
       { key: keys.enter, label: trans.timetable.helpOpenClass },
     ];
     if (state.mode === 'week') return [...grid, { key: 't', label: trans.timetable.weekToday }];
-    return [...grid, ...hubShortcuts(state.timetable).map(({ key, label }) => ({ key, label }))];
+    const actions = [...hubShortcuts(state.timetable), ...moreShortcuts()];
+    return [...grid, ...actions.map(({ key, label }) => ({ key, label }))];
   },
 
   capturesInput(): boolean {
@@ -812,7 +911,7 @@ export const scheduleView = {
 
   capturesPageKeys(): boolean {
     if (state.mode === 'records') return recordsPanel?.capturesPageKeys() ?? false;
-    return state.mode === 'public' || state.mode === 'termPicker';
+    return state.mode === 'public' || state.mode === 'termPicker' || state.mode === 'more';
   },
 
   footerHint(tabCount: number, cols = Number.POSITIVE_INFINITY): string | undefined {
@@ -870,6 +969,7 @@ export const scheduleView = {
       state.mode === 'recap' ||
       state.mode === 'unresolved' ||
       state.mode === 'termPicker' ||
+      state.mode === 'more' ||
       state.mode === 'termDensity'
     ) {
       return returnToHub();
@@ -1005,85 +1105,19 @@ export const scheduleView = {
           }
         }
 
-        const shortcut = hubShortcuts(tt).find((sc) => sc.key === key);
-        if (!shortcut) return;
-        if (shortcut.key === 'a' || shortcut.key === 'c') {
-          void openStudentRecords(ctx, shortcut.key === 'a' ? 'exams' : 'grades');
-          return;
+        if ([...hubShortcuts(tt), ...moreShortcuts()].some((shortcut) => shortcut.key === key)) {
+          runHubAction(key, tt, hubKey, hubWeekOne, ctx);
         }
-        if (shortcut.key === 'w') {
-          state = { ...state, mode: 'week' };
-          return;
-        }
-        if (shortcut.key === 't') {
-          state = { ...state, mode: 'termDensity' };
-          return;
-        }
-        if (shortcut.key === 'r') {
-          const recap = termRecap(tt, hubWeekOne, new Date(), countClubEvents());
-          if (!recap) {
-            state = { ...state, statusMessage: t().recap.empty };
-            delete state.exportedPath;
-            return;
-          }
-          showRecap(recap);
-          return;
-        }
-        if (shortcut.key === 'y') {
-          void openYearRecap(ctx);
-          return;
-        }
-        if (shortcut.key === 'u') {
-          state = { ...state, mode: 'unresolved' };
-          return;
-        }
-        if (shortcut.key === 's') {
-          const options = relevantTerms(catalog).map((tm) => ({
-            value: `${tm.academicYear}:${tm.semester}`,
-            label: tm.academicYearLabel,
-            ...(tm.current ? { hint: t().common.current } : {}),
-          }));
-          const note =
-            options.length > 0
-              ? undefined
-              : session
-                ? t().timetable.noTerms
-                : t().timetable.termPickerNeedsLogin;
-          if (!session && options.length === 0) {
-            options.push({ value: '__login__', label: t().timetable.termPickerLoginAction });
-          }
-          options.push({ value: '__back__', label: t().common.back });
-          state = {
-            ...state,
-            mode: 'termPicker',
-            ...(note === undefined ? {} : { termPickerNote: note }),
-            termField: new ListField({
-              ...(note === undefined ? { title: t().timetable.hubSwitchTerm } : {}),
-              options,
-              maxVisible: computeMaxVisible(ctx.bodyRows),
-            }),
-          };
-          return;
-        }
-        if (shortcut.key === 'e') {
-          try {
-            const schoolDays = cachedSchoolDays(hubWeekOne);
-            const ics = timetableToIcs(tt, {
-              weekOneMonday: hubWeekOne,
-              ...(schoolDays ? { schoolDays } : {}),
-              calendarName: `NBT ${state.term?.academicYearLabel ?? ''}`,
-            });
-            const out = `timetable-${hubKey}.ics`;
-            writePrivateIcs(out, ics);
-            state = { ...state, exportedPath: path.resolve(out), exportedAt: startConfirmation() };
-            delete state.statusMessage;
-          } catch (error) {
-            state = { ...state, statusMessage: safeMessage(error) };
-            delete state.exportedPath;
-          }
-          return;
-        }
-        if (shortcut.key === 'x') logout(ctx);
+        return;
+      }
+      case 'more': {
+        const picked = moreShortcuts().some((shortcut) => shortcut.key === key)
+          ? key
+          : state.moreField?.handleKey(key).selected;
+        if (picked === undefined) return;
+        const { timetable, key: hubKey, weekOne } = state;
+        if (!timetable || !hubKey || !weekOne || !returnToHub()) return;
+        runHubAction(picked, timetable, hubKey, weekOne, ctx);
         return;
       }
       case 'week': {
@@ -1114,7 +1148,7 @@ export const scheduleView = {
           state = {
             ...state,
             viewWeek: turn.week,
-            gridCursor: { ...cursor, weekday: turn.weekday },
+            gridCursor: cursorOnDay(schedule, turn.week, turn.weekday, cursor.period),
           };
           return;
         }
