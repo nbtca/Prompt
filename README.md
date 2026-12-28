@@ -34,8 +34,8 @@ campus account.
 
 ## What you can do
 
-**Know where to be.** Home shows the date, the teaching week, today's classes,
-and the next club events. `nbtca today` prints the same list in the shell, and
+**Know where to be.** Home lists what is left today, classes and club events
+together in time order, and then tomorrow. `nbtca today` prints the same list in the shell, and
 `nbtca prompt` puts the current class in your shell prompt.
 
 ![The full week grid, with today highlighted](.github/screenshots/week.webp)

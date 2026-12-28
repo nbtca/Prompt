@@ -1,3 +1,4 @@
+import type { CalendarEvent } from '@nbtca/nbtcal';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
 import { tmpdir } from 'os';
@@ -111,7 +112,7 @@ describe('homeView footer', () => {
 });
 
 describe('renderHome (schedule-first dashboard)', () => {
-  it('shows next class, today classes, and upcoming events', () => {
+  it('shows the classes left today and upcoming events', () => {
     const out = stripAnsi(
       renderHome(
         {
@@ -127,7 +128,7 @@ describe('renderHome (schedule-first dashboard)', () => {
     );
     expect(out).toContain('Physics');
     expect(out).toContain('in 2h 0m');
-    expect(out).toContain('Math');
+    expect(out).not.toContain('Math');
     expect(out).toContain('Hackathon');
   });
 
@@ -164,7 +165,7 @@ describe('renderHome (schedule-first dashboard)', () => {
         noon,
       ).join('\n'),
     );
-    expect(out).toContain('Your 2026 in review is ready. Press y on the Schedule tab');
+    expect(out).toContain('Your 2026 in review is ready. Press y to open it.');
     expect(out).not.toContain('term recap');
   });
 
@@ -271,7 +272,6 @@ describe('renderHome (schedule-first dashboard)', () => {
 
         expect(lines.every((line) => visualWidth(line) <= 20)).toBe(true);
         for (const label of [
-          trans.timetable.nextClass,
           trans.timetable.noNextClass,
           trans.timetable.hubToday,
           trans.timetable.noClassToday,
@@ -380,20 +380,20 @@ describe('renderHome adaptive event count', () => {
     const eventLine = '   08-03 Community planning workshop';
     const lines = renderHome(
       {
-        weekAhead: {
-          classDays: [true, false, true, false, false, false, false],
-          eventDays: [false, true, false, false, true, false, false],
-        },
+        schedule: scheduleWith([
+          { courseName: 'Mathematics', startPeriod: 1 },
+          { courseName: 'Physics', startPeriod: 2 },
+        ]),
         eventLines: [eventLine],
         loading: false,
       },
       noon,
-      12,
+      4,
       20,
     );
     const text = lines.map(stripAnsi).join('').replace(/\s/g, '');
 
-    expect(lines.length).toBeGreaterThan(12);
+    expect(lines.length).toBeGreaterThan(4);
     expect(lines.every((line) => visualWidth(line) <= 20)).toBe(true);
     expect(text).toContain(eventLine.replace(/\s/g, ''));
   });
@@ -406,18 +406,13 @@ describe('renderHome omitted events', () => {
   );
 
   it('says how many events are not shown', () => {
-    const lines = renderHome(
-      { schedule: scheduleWith(), eventLines, loading: false },
-      noon,
-      10,
-      80,
-    );
+    const lines = renderHome({ schedule: scheduleWith(), eventLines, loading: false }, noon, 9, 80);
     const text = lines.map(stripAnsi).join('\n');
     const shown = eventLines.filter((line) => text.includes(line.trim())).length;
 
     expect(shown).toBeLessThan(eventLines.length);
     expect(text).toContain(`${String(eventLines.length - shown)} more`);
-    expect(lines.length).toBeLessThanOrEqual(10);
+    expect(lines.length).toBeLessThanOrEqual(9);
   });
 
   it('does not mention omitted events when all of them fit', () => {
@@ -508,238 +503,6 @@ describe('renderHome next event without a timetable', () => {
   });
 });
 
-describe('renderHome day-progress bar', () => {
-  it('shows a half-filled bar and 50% at noon', () => {
-    process.env['NBTCA_ICON_MODE'] = 'ascii';
-    resetIconCache();
-    const out = stripAnsi(renderHome({ schedule: scheduleWith() }, noon).join('\n'));
-    expect(out).toContain('##########----------'); // 20-wide bar, half filled
-    expect(out).toContain('50%');
-    process.env['NBTCA_ICON_MODE'] = 'unicode';
-    resetIconCache();
-  });
-
-  it('is empty at midnight and full just before it', () => {
-    const out = stripAnsi(
-      renderHome({ schedule: scheduleWith() }, campusDateTime('2026-07-15', '00:00')).join('\n'),
-    );
-    expect(out).toContain('0%');
-    const lateOut = stripAnsi(
-      renderHome({ schedule: scheduleWith() }, campusDateTime('2026-07-15', '23:59')).join('\n'),
-    );
-    expect(lateOut).toContain('100%');
-  });
-
-  it('shrinks with a twenty-column terminal and grows back with available width', () => {
-    const narrow = defined(
-      renderHome({ schedule: scheduleWith() }, noon, 100, 20).find((line) =>
-        stripAnsi(line).includes('50%'),
-      ),
-    );
-    const wide = defined(
-      renderHome({ schedule: scheduleWith() }, noon, 100, 40).find((line) =>
-        stripAnsi(line).includes('50%'),
-      ),
-    );
-
-    expect(visualWidth(narrow)).toBeLessThanOrEqual(20);
-    expect(visualWidth(wide)).toBeGreaterThan(visualWidth(narrow));
-    expect(stripAnsi(narrow)).toContain('50%');
-    expect(stripAnsi(wide)).toContain('50%');
-  });
-});
-
-describe('renderHome — week overview panel', () => {
-  it.each([
-    ['en', 'unicode', 80],
-    ['en', 'unicode', 40],
-    ['en', 'ascii', 80],
-    ['zh', 'unicode', 80],
-    ['zh', 'ascii', 80],
-  ] as const)('aligns all seven weekday columns in %s/%s at %i columns', (language, mode, cols) => {
-    setLanguage(language);
-    process.env['NBTCA_ICON_MODE'] = mode;
-    resetIconCache();
-    try {
-      const lines = renderHome(
-        { weekAhead: { classDays: [true, false, true, false, false, false, false] } },
-        noon,
-        100,
-        cols,
-      ).map(stripAnsi);
-      const start = lines.findIndex((line) => line.includes(t().timetable.weekOverviewTitle));
-      const header = defined(lines[start + 1]);
-      const positions = (line: string, pattern: RegExp) =>
-        Array.from(line.matchAll(pattern), (match) => visualWidth(line.slice(0, match.index)));
-      const weekdays = positions(
-        header,
-        language === 'en' ? /Mon|Tue|Wed|Thu|Fri|Sat|Sun/g : /[一二三四五六日]/g,
-      );
-      expect(weekdays).toHaveLength(7);
-      expect(positions(defined(lines[start + 2]), /▆▆|··|##|\.\./g)).toEqual(weekdays);
-      expect(positions(defined(lines[start + 3]), /\?\?/g)).toEqual(weekdays);
-    } finally {
-      setLanguage('en');
-      process.env['NBTCA_ICON_MODE'] = 'unicode';
-      resetIconCache();
-    }
-  });
-
-  it('does not show the week overview panel at all when weekAhead is absent', () => {
-    const out = stripAnsi(renderHome({ loading: false }, noon).join('\n'));
-    expect(out).not.toContain('Week overview');
-  });
-
-  it('shows the panel with class/event row labels and a legend when weekAhead data is present', () => {
-    const lines = renderHome(
-      {
-        loading: false,
-        weekAhead: {
-          classDays: [true, false, true, false, false, false, false],
-          eventDays: [false, true, false, false, true, false, false],
-        },
-      },
-      noon,
-    ).map((l) => stripAnsi(l));
-    const titleIdx = lines.findIndex((l) => l.includes('Week overview'));
-    expect(titleIdx).toBeGreaterThanOrEqual(0);
-    expect(lines[titleIdx + 2]).toContain('Classes');
-    expect(lines[titleIdx + 3]).toContain('Events');
-    expect(lines[titleIdx + 4]).toContain('Free');
-    expect(lines[titleIdx + 4]).toContain('Free');
-    expect(lines[titleIdx + 4]).not.toContain('Not loaded');
-  });
-
-  it('shows weekend classes as scheduled and an empty weekend as free', () => {
-    process.env['NBTCA_ICON_MODE'] = 'unicode';
-    resetIconCache();
-    try {
-      const lines = renderHome(
-        {
-          loading: false,
-          weekAhead: { classDays: [false, false, false, false, false, true, false] },
-        },
-        noon,
-      ).map((l) => stripAnsi(l));
-      const titleIdx = lines.findIndex((l) => l.includes('Week overview'));
-      const classCells = defined(lines[titleIdx + 2])
-        .trim()
-        .split(/\s+/)
-        .slice(1);
-      expect(classCells[5]).toBe('▆▆');
-      expect(classCells[6]).toBe('··');
-    } finally {
-      process.env['NBTCA_ICON_MODE'] = 'unicode';
-      resetIconCache();
-    }
-  });
-
-  it('does NOT hardcode weekend cells on the event row -- a real weekend event shows as busy', () => {
-    process.env['NBTCA_ICON_MODE'] = 'unicode';
-    resetIconCache();
-    try {
-      const lines = renderHome(
-        {
-          loading: false,
-          weekAhead: {
-            classDays: [false, false, false, false, false, false, false],
-            eventDays: [false, false, false, false, false, true, false],
-          },
-        },
-        noon,
-      ).map((l) => stripAnsi(l));
-      const titleIdx = lines.findIndex((l) => l.includes('Week overview'));
-      const eventCells = defined(lines[titleIdx + 3])
-        .trim()
-        .split(/\s+/)
-        .slice(1);
-      const saturday = eventCells[5];
-      const sunday = eventCells[6];
-      expect(saturday).toBe('▆▆');
-      expect(sunday).toBe('··');
-    } finally {
-      process.env['NBTCA_ICON_MODE'] = 'unicode';
-      resetIconCache();
-    }
-  });
-
-  it('distinguishes unknown event days from a known empty week', () => {
-    const lines = renderHome(
-      {
-        loading: false,
-        weekAhead: { classDays: [true, false, false, false, false, false, false] },
-      },
-      noon,
-    ).map((l) => stripAnsi(l));
-    const titleIdx = lines.findIndex((l) => l.includes('Week overview'));
-    const eventLine = defined(lines[titleIdx + 3]);
-    expect(eventLine.match(/\?\?/g)).toHaveLength(7);
-    expect(lines[titleIdx + 4]).toContain('Not loaded');
-
-    const loaded = renderHome(
-      {
-        loading: false,
-        weekAhead: {
-          classDays: [true, false, false, false, false, false, false],
-          eventDays: [false, false, false, false, false, false, false],
-        },
-      },
-      noon,
-    ).map(stripAnsi);
-    expect(loaded[titleIdx + 3]).not.toContain('??');
-    expect(loaded[titleIdx + 4]).not.toContain('Not loaded');
-  });
-
-  it('never collapses the grid into one array entry', () => {
-    const lines = renderHome(
-      {
-        loading: false,
-        weekAhead: {
-          classDays: [true, false, false, false, false, false, false],
-          eventDays: [false, true, false, false, false, false, false],
-        },
-      },
-      noon,
-    );
-    for (const l of lines) expect(l).not.toContain('\n');
-  });
-
-  it.each(['en', 'zh'] as const)(
-    'uses a complete vertical week grid at twenty columns in %s',
-    (language) => {
-      setLanguage(language);
-      try {
-        const trans = t();
-        const lines = renderHome(
-          {
-            loading: false,
-            weekAhead: {
-              classDays: [true, false, true, false, false, false, false],
-              eventDays: [false, true, false, false, true, true, false],
-            },
-          },
-          noon,
-          100,
-          20,
-        );
-        const text = lines.map(stripAnsi).join('').replace(/\s/g, '');
-
-        expect(lines.every((line) => visualWidth(line) <= 20)).toBe(true);
-        for (const label of [
-          trans.timetable.weekOverviewTitle,
-          trans.timetable.weekAheadClasses,
-          trans.menu.events,
-          trans.timetable.weekAheadFree,
-        ]) {
-          expect(text).toContain(label.replace(/\s/g, ''));
-        }
-      } finally {
-        setLanguage('en');
-      }
-    },
-  );
-});
-
 describe('renderHome — unresolved items warning', () => {
   it('does not show a warning line when unresolvedCount is 0 or absent', () => {
     const out = stripAnsi(renderHome({ loading: false }, noon).join('\n'));
@@ -754,20 +517,19 @@ describe('renderHome — unresolved items warning', () => {
     expect(out).toContain('3');
   });
 
-  it('places the warning after Today/Week overview and before Events', () => {
+  it('places the warning after Today and before Events', () => {
     const lines = renderHome(
       {
         loading: false,
         schedule: scheduleWith([], 1),
-        weekAhead: { classDays: [false, false, false, false, false, false, false] },
       },
       noon,
     ).map((l) => stripAnsi(l));
     const todayIdx = lines.findIndex((l) => l.includes('Today'));
-    const weekIdx = lines.findIndex((l) => l.includes('Week overview'));
+    const eventsIdx = lines.lastIndexOf('   Events');
     const warnIdx = lines.findIndex((l) => l.includes('Needs attention'));
     expect(warnIdx).toBeGreaterThan(todayIdx);
-    expect(warnIdx).toBeGreaterThan(weekIdx);
+    expect(eventsIdx).toBeGreaterThan(warnIdx);
   });
 });
 
@@ -831,22 +593,14 @@ describe('homeView.load()', () => {
     );
   }
 
-  it('fetches the calendar exactly once and reuses it for both upcoming events and the week-ahead event row', async () => {
+  it('fetches the calendar exactly once', async () => {
     writeSetUpFixture(dir);
     const ctx = fakeCtx();
     await homeView.load(ctx);
     expect(loadCalendarOrThrowMock).toHaveBeenCalledTimes(1);
-    expect(calendarInRange).toHaveBeenCalledTimes(2);
   });
 
-  it('does not query the week-ahead range when there is no set-up personal timetable', async () => {
-    const ctx = fakeCtx();
-    await homeView.load(ctx);
-    expect(loadCalendarOrThrowMock).toHaveBeenCalledTimes(1);
-    expect(calendarInRange).toHaveBeenCalledTimes(1);
-  });
-
-  it('populates unresolvedCount and weekAhead.classDays synchronously, before the network call resolves', async () => {
+  it('shows the saved timetable synchronously, before the network call resolves', async () => {
     mkdirSync(join(dir, 'nbtca'), { recursive: true });
     writeFileSync(
       join(dir, 'nbtca', 'current-term.json'),
@@ -887,7 +641,7 @@ describe('homeView.load()', () => {
           capturedSync = true;
           const out = stripAnsi(homeView.render(ctx).join('\n'));
           expect(out).toContain('Needs attention');
-          expect(out).toContain('Week overview');
+          expect(out).toContain('Today');
         }
       }),
       resetScroll: vi.fn(),
@@ -899,47 +653,6 @@ describe('homeView.load()', () => {
     };
     await homeView.load(ctx);
     expect(capturedSync).toBe(true);
-  });
-
-  it('places week events on their own campus or all-day date east of campus time', async () => {
-    const previousTimeZone = process.env.TZ;
-    process.env.TZ = 'Pacific/Auckland';
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(campusDateTime('2020-01-08', '12:00'));
-    try {
-      writeSetUpFixture(dir);
-      calendarInRange.mockReturnValue([
-        { start: new Date(2020, 0, 6), isAllDay: true, title: 'All-day Monday' },
-        { start: campusDateTime('2020-01-12', '23:00'), title: 'Late Sunday' },
-        { start: campusDateTime('2020-01-05', '23:00'), title: 'Previous Sunday' },
-      ]);
-      const ctx = fakeCtx();
-      await homeView.load(ctx);
-      const lines = stripAnsi(homeView.render(ctx).join('\n')).split('\n');
-      const titleIdx = lines.findIndex((l) => l.includes('Week overview'));
-      const cells = defined(lines[titleIdx + 3]).match(/▆▆|··/g);
-      expect(cells).toEqual(['▆▆', '··', '··', '··', '··', '··', '▆▆']);
-    } finally {
-      vi.useRealTimers();
-      if (previousTimeZone === undefined) delete process.env.TZ;
-      else process.env.TZ = previousTimeZone;
-    }
-  });
-
-  it('fills in weekAhead.eventDays from the real week-of-events after the network call resolves', async () => {
-    writeSetUpFixture(dir);
-    calendarInRange.mockReturnValue([
-      { start: campusDateTime(FIXTURE_WEEK_ONE, '18:00'), title: 'Club meetup' },
-    ]);
-    const ctx = fakeCtx();
-    await homeView.load(ctx);
-    const out = stripAnsi(homeView.render(ctx).join('\n'));
-    const lines = out.split('\n');
-    const titleIdx = lines.findIndex((l) => l.includes('Week overview'));
-    expect(titleIdx).toBeGreaterThanOrEqual(0);
-    const eventLine = defined(lines[titleIdx + 3]);
-    expect(eventLine.match(/▆▆|··/g)).toHaveLength(7);
-    expect(eventLine).not.toContain('??');
   });
 });
 
@@ -1025,5 +738,109 @@ describe('Home status line and login action', () => {
       rmSync(dir, { recursive: true, force: true });
     }
     expect(navigate).toHaveBeenCalledWith('schedule', { kind: 'login' });
+  });
+});
+
+describe('renderHome agenda', () => {
+  const event = (title: string, date: string, time: string): CalendarEvent => ({
+    uid: title,
+    title,
+    location: null,
+    description: null,
+    start: campusDateTime(date, time),
+    end: new Date(campusDateTime(date, time).getTime() + 3_600_000),
+    isAllDay: false,
+    recurring: false,
+  });
+  const agendaHome = (now: Date, events: CalendarEvent[], cols = 80) =>
+    renderHome(
+      {
+        schedule: scheduleWith([
+          { courseName: 'Math', startPeriod: 1, location: 'A101' },
+          { courseName: 'Physics', startPeriod: 2, location: 'B202' },
+        ]),
+        calendar: {
+          inRange: (start, end) => events.filter((e) => e.start >= start && e.start < end),
+        },
+        eventLines: [],
+        loading: false,
+      },
+      now,
+      19,
+      cols,
+    ).map(stripAnsi);
+  const row = (lines: string[], text: string) => defined(lines.find((l) => l.includes(text)));
+
+  it('lists what is left today in time order and leads with the next item', () => {
+    const lines = agendaHome(noon, [event('Study group', '2026-07-15', '20:30')]);
+    expect(lines.join('\n')).not.toContain('Math');
+    expect(row(lines, 'Physics')).toMatch(/→ 14:00 {2}Physics .*B202 {3}in 2h 0m/);
+    expect(row(lines, 'Study group')).toMatch(/20:30 .*Event$/);
+    expect(lines.indexOf(row(lines, 'Physics'))).toBeLessThan(
+      lines.indexOf(row(lines, 'Study group')),
+    );
+  });
+
+  it('leads only with the class in progress', () => {
+    const lines = agendaHome(campusDateTime('2026-07-15', '08:30'), []);
+    expect(row(lines, 'Math')).toMatch(/→ .*70 min left/);
+    expect(row(lines, 'Physics')).not.toContain('→');
+    expect(row(lines, 'Physics')).toContain('in 5h 30m');
+  });
+
+  it('shows tomorrow under its own heading instead of an empty event list', () => {
+    const lines = agendaHome(noon, [event('Hackathon', '2026-07-16', '19:00')]);
+    expect(lines.indexOf(row(lines, 'Hackathon'))).toBe(lines.indexOf('   Tomorrow') + 1);
+    expect(lines.join('\n')).not.toContain('No upcoming events');
+  });
+
+  it('lines up places across today and tomorrow', () => {
+    const lines = agendaHome(noon, [
+      { ...event('A much longer study group', '2026-07-16', '19:00'), location: 'C303' },
+    ]);
+    expect(row(lines, 'Physics').indexOf('B202')).toBe(row(lines, 'longer').indexOf('C303'));
+  });
+
+  it('fits twenty columns', () => {
+    const lines = agendaHome(noon, [event('Study group', '2026-07-15', '20:30')], 20);
+    expect(Math.max(...lines.map(visualWidth))).toBeLessThanOrEqual(20);
+    expect(row(lines, 'Phy')).toContain('14:00');
+  });
+});
+
+describe('Home year in review', () => {
+  it('opens with y while it is in season', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: campusDateTime('2026-12-20', '12:00') });
+    const dir = mkdtempSync(join(tmpdir(), 'nbtca-home-recap-'));
+    vi.stubEnv('XDG_STATE_HOME', dir);
+    mkdirSync(join(dir, 'nbtca'), { recursive: true });
+    writeFileSync(
+      join(dir, 'nbtca', 'current-term.json'),
+      JSON.stringify({ termKey: '2026-3', weekOneMonday: '2026-09-14' }),
+    );
+    writeFileSync(
+      join(dir, 'nbtca', 'timetable-2026-3.json'),
+      JSON.stringify({
+        ...scheduleWith().timetable,
+        term: { academicYear: '2026', semester: '3' },
+      }),
+    );
+    const navigate = vi.fn();
+    const ctx = {
+      navigate,
+      rerender: vi.fn(),
+      size: { rows: 24, cols: 80 },
+      bodyRows: 19,
+    } as unknown as AppContext;
+    try {
+      await homeView.load(ctx);
+      homeView.handleKey('y', ctx);
+      expect(homeView.shortcuts().map((shortcut) => shortcut.key)).toEqual(['y']);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(navigate).toHaveBeenCalledWith('schedule', { kind: 'yearRecap' });
   });
 });

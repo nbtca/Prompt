@@ -374,10 +374,6 @@ export interface Translations {
     termDensityCurrent: string;
     termDensityEmpty: string;
     exportSaved: string;
-    weekOverviewTitle: string;
-    weekAheadClasses: string;
-    weekAheadFree: string;
-    weekAheadUnknown: string;
     termPreviewWeek: string;
     hubFullGrid: string;
     detailTime: string;
