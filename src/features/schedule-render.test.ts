@@ -785,6 +785,28 @@ describe('renderWeekGrid blocks', () => {
     }
     done();
   });
+
+  it('keeps the block filled under the cursor', () => {
+    const level = chalk.level;
+    chalk.level = 3;
+    setTerminalColors({ fg: [255, 255, 255], bg: [0, 0, 0] });
+    try {
+      const rows = renderWeekGrid([mk({ weekday: 3 })], periods, 1, now, 100, {
+        weekday: 3,
+        period: 1,
+      })
+        .split('\n')
+        .slice(1);
+      const fills = rows.map((row) => /\x1b\[48;2;[\d;]+m(.*)\x1b\[49m/.exec(row)?.[1] ?? '');
+      expect(fills).toHaveLength(4);
+      expect(new Set(fills.map((fill) => visualWidth(stripAnsi(fill)))).size).toBe(1);
+      expect(visualWidth(stripAnsi(fills[0] ?? ''))).toBeGreaterThan('Room 201'.length);
+    } finally {
+      setTerminalColors(undefined);
+      chalk.level = level;
+    }
+    done();
+  });
 });
 
 describe('renderMeetingDetail', () => {

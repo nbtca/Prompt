@@ -529,7 +529,10 @@ export function renderWeekGrid(
     const text = name[line] ?? (line === name.length ? place : '');
     const isToday = wd === todayWd;
     if (isCursor) {
-      return type.active(padEndV(`[${text}]`, colW));
+      const open = `[${text}`;
+      const fits = visualWidth(open) < colW;
+      const filled = selectionWash(type.active(fits ? padEndV(`${open}]`, colW) : open));
+      return fits ? filled : filled + type.active(']');
     }
     const style = line >= name.length ? type.muted : isToday ? type.active : type.body;
     const content = `${isToday ? c.brand(edge) : type.muted(edge)}${style(padEndV(clip(text, colW - 1), colW - 1))}`;
