@@ -235,6 +235,8 @@ function hubPreGridLines(
   return { inlineLines, fallbackLines: [...lines, weekHeading], week, tt };
 }
 
+const DENSE_GRID_MIN_COLS = 76;
+
 function fittingWeekGrid(
   tt: Timetable,
   weekOne: string | undefined,
@@ -243,9 +245,13 @@ function fittingWeekGrid(
   rows: number,
   cols: number,
   cursor: GridCursor | undefined,
+  dense = false,
 ): string[] | null {
-  if (cols < Math.min(MAX_FRAME_COLS, weekGridFullWidth(tt, week, now, weekOne))) return null;
-  const grid = renderWeekGrid(tt, week, now, cols, cursor, weekOne).split('\n');
+  const minCols = dense
+    ? DENSE_GRID_MIN_COLS
+    : Math.min(MAX_FRAME_COLS, weekGridFullWidth(tt, week, now, weekOne));
+  if (cols < minCols) return null;
+  const grid = renderWeekGrid(tt, week, now, cols, cursor, weekOne, dense).split('\n');
   return grid.length <= rows ? grid : null;
 }
 
@@ -334,6 +340,7 @@ function renderWeekBody(
   const title = heading(weekTitle(weekOne, week, currentWeek));
   const layouts = [
     fittingWeekGrid(tt, weekOne, week, now, rows - 2, cols, cursor),
+    fittingWeekGrid(tt, weekOne, week, now, rows - 2, cols, cursor, true),
     renderWeekAgenda(tt, week, now, cols, cursor, false, weekOne),
     renderWeekAgenda(tt, week, now, cols, cursor, true, weekOne),
   ];
