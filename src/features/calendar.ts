@@ -220,7 +220,24 @@ function feedLoader(url: string | undefined, name: string) {
     }
   }
 
-  return { peek, load, loadOrCache, checkedAt: () => feedCacheCheckedAt(name) };
+  function needsCheck(maxAgeMs: number): boolean {
+    const age = Date.now() - (feedCacheCheckedAt(name)?.getTime() ?? -Infinity);
+    return age < 0 || age >= maxAgeMs || peek() === undefined;
+  }
+
+  async function loadRecent(maxAgeMs: number): Promise<{ calendar: Calendar; stale: boolean }> {
+    const cached = needsCheck(maxAgeMs) ? undefined : peek();
+    return cached ? { calendar: cached, stale: false } : loadOrCache();
+  }
+
+  return {
+    peek,
+    load,
+    loadOrCache,
+    needsCheck,
+    loadRecent,
+    checkedAt: () => feedCacheCheckedAt(name),
+  };
 }
 
 const eventsFeed = feedLoader(undefined, 'calendar-feed');
@@ -229,6 +246,9 @@ const schoolFeed = feedLoader(SCHOOL_FEED_URL, 'school-feed');
 export const peekCalendar = eventsFeed.peek;
 export const loadCalendarOrThrow = eventsFeed.load;
 export const loadCalendarOrCache = eventsFeed.loadOrCache;
+export const calendarNeedsCheck = eventsFeed.needsCheck;
+/** Uses the saved feed without a request when it was checked within `maxAgeMs`. */
+export const loadRecentCalendar = eventsFeed.loadRecent;
 export const loadSchoolCalendarOrCache = schoolFeed.loadOrCache;
 export const peekSchoolCalendar = schoolFeed.peek;
 export const calendarCheckedAt = eventsFeed.checkedAt;

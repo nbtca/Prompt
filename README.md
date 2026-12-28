@@ -92,6 +92,7 @@ see every change since your version and update in place, or skip that version.
 ## Commands
 
 Every command reads cached data when it can, so most of them work offline.
+`nbtca events` asks the network only when the saved calendar is over an hour old.
 
 ```text
 nbtca                                      open the full-screen client

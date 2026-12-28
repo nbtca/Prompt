@@ -1,7 +1,8 @@
 import chalk from 'chalk';
 import { main } from './main.js';
 import {
-  loadCalendarOrCache,
+  calendarNeedsCheck,
+  loadRecentCalendar,
   renderEventsTable,
   serializeEvents,
   toDisplayEvent,
@@ -71,6 +72,7 @@ interface ParsedArgs {
   flags: Set<string>;
 }
 
+const EVENTS_MAX_AGE_MS = 60 * 60 * 1000;
 const STATUS_WATCH_INTERVAL_MIN = 3;
 const STATUS_WATCH_INTERVAL_MAX = 300;
 const STATUS_TIMEOUT_MIN = 1000;
@@ -200,7 +202,11 @@ async function runEventsCommand(flags: Set<string>): Promise<void> {
     process.exit(1);
   }
 
-  const { calendar, stale } = await loadCalendarOrCache();
+  const showProgress = isTty(process.stderr.isTTY) && calendarNeedsCheck(EVENTS_MAX_AGE_MS);
+  if (showProgress) process.stderr.write(chalk.dim(`${t().common.syncing}${pickIcon('…', '...')}`));
+  const { calendar, stale } = await loadRecentCalendar(EVENTS_MAX_AGE_MS).finally(() => {
+    if (showProgress) process.stderr.write('\r\x1b[K');
+  });
   if (stale) console.error(chalk.yellow(t().common.offline));
   const now = new Date();
 
