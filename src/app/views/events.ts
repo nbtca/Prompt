@@ -10,7 +10,8 @@ import { eventIconDefault } from '../../art/bitmaps.js';
 import { captureFooterHint, passiveFooterHint } from '../chrome.js';
 import { ListField, computeMaxVisible } from '../fields/list-field.js';
 import { TextField } from '../fields/text-field.js';
-import { hubShowsHeatmap, renderEvents, type EventsViewState } from './events-render.js';
+import { eventsShortcuts } from './events-hub-render.js';
+import { renderEvents, type EventsViewState } from './events-render.js';
 import { setVimKeysActive } from '../../core/vim-keys.js';
 import { glyph } from '../../core/theme.js';
 import { pickIcon } from '../../core/icons.js';
@@ -34,10 +35,8 @@ import { heatmapRange, shiftHeatmapDay } from '../../features/calendar-heatmap.j
 import {
   currentEvents,
   hasEnded,
-  monthRange,
   pastEvents,
   searchEvents,
-  weekRange,
 } from '../../features/calendar-query.js';
 
 let state: EventsViewState = { mode: 'loading' };
@@ -48,30 +47,20 @@ let currentList: CalendarEvent[] = [];
 let listState: EventsViewState | undefined;
 let hubField: ListField | undefined;
 let hubValues: string[] = [];
-let hubHeatmapInline = false;
 
 function backLabel(): string {
   return t().common.back;
 }
 
-function buildHubField(selected: string | undefined, heatmapInline: boolean): ListField {
-  const trans = t();
-  const options = [
-    { value: 'upcoming', label: trans.calendar.next30Days },
-    { value: 'week', label: trans.calendar.thisWeek },
-    { value: 'month', label: trans.calendar.thisMonth },
-    { value: 'search', label: trans.calendar.search },
-    { value: 'past', label: trans.calendar.pastEvents },
-    {
-      value: 'heatmap',
-      label: heatmapInline ? trans.calendar.heatmap.inspect : trans.calendar.heatmap.title,
-    },
-    { value: 'subscribe', label: trans.calendar.subscribe, hint: URLS.calendarSubscribe },
-  ];
-  hubValues = options.map((option) => option.value);
-  hubHeatmapInline = heatmapInline;
-  const initialIndex = Math.max(0, selected === undefined ? 0 : hubValues.indexOf(selected));
-  return new ListField({ title: trans.calendar.browse, options, initialIndex });
+const eventKey = (event: CalendarEvent): string => `${event.uid}|${event.start.getTime()}`;
+
+function buildHubField(events: readonly CalendarEvent[]): ListField {
+  const previous = selectedHubValue();
+  hubValues = events.map(eventKey);
+  return new ListField({
+    options: hubValues.map((value) => ({ value, label: value })),
+    initialIndex: Math.max(0, previous === undefined ? 0 : hubValues.indexOf(previous)),
+  });
 }
 
 async function subscribe(ctx: AppContext): Promise<void> {
@@ -91,14 +80,6 @@ async function subscribe(ctx: AppContext): Promise<void> {
 
 function selectedHubValue(): string | undefined {
   return hubField ? hubValues[hubField.selectedIndex] : undefined;
-}
-
-function syncHubField(bodyRows: number): void {
-  if (state.mode !== 'hub') return;
-  const heatmapInline = hubShowsHeatmap(bodyRows, state.heatmapBuckets);
-  if (hubHeatmapInline === heatmapInline) return;
-  hubField = buildHubField(selectedHubValue(), heatmapInline);
-  state = { ...state, hubField };
 }
 
 function showList(
@@ -138,8 +119,6 @@ function showList(
           listField: new ListField({ options, maxVisible }),
         };
 }
-
-const RECENT_EVENTS_CAP = 5;
 
 function eventsOnDay(date: string): CalendarEvent[] {
   if (!calendar) return [];
@@ -203,13 +182,13 @@ function goToHub(): void {
   const now = new Date();
   const upcoming = calendar ? currentEvents(calendar, now) : [];
   const nextEvent = upcoming.find((event) => event.start >= now);
-  hubField = buildHubField(selectedHubValue(), hubHeatmapInline);
+  hubField = buildHubField(upcoming);
   state = {
     mode: 'hub',
     hubField,
     ...(nextEvent === undefined ? {} : { nextEvent: toDisplayEvent(nextEvent) }),
     heatmapBuckets: calendar ? yearHeatmap(calendar, now) : [],
-    recentEvents: upcoming.slice(0, RECENT_EVENTS_CAP).map(toDisplayEvent),
+    events: upcoming,
     stars: calendar ? eventStars(calendar, now) : [],
   };
 }
@@ -275,7 +254,7 @@ export const eventsView = {
 
   render(ctx: AppContext): string[] {
     state.listField?.setMaxVisible(computeMaxVisible(ctx.bodyRows));
-    syncHubField(ctx.bodyRows);
+    state.hubField?.setMaxVisible(computeMaxVisible(ctx.bodyRows));
     return renderEvents(
       stale ? { ...state, stale, ...(staleSince ? { staleSince } : {}) } : state,
       new Date(),
@@ -333,6 +312,7 @@ export const eventsView = {
 
   shortcuts(): readonly { key: string; label: string }[] {
     const trans = t();
+    if (state.mode === 'hub') return eventsShortcuts();
     if (state.mode === 'heatmap') {
       return [
         { key: pickIcon('↑↓ ←→', 'arrows'), label: trans.calendar.helpHeatmapMove },
@@ -359,7 +339,7 @@ export const eventsView = {
 
   footerHint(tabCount: number, cols = Number.POSITIVE_INFINITY): string | undefined {
     if (state.mode === 'search') return captureFooterHint(cols);
-    const passive = state.mode === 'loading';
+    const passive = state.mode === 'loading' || (state.mode === 'hub' && hubValues.length === 0);
     return passive ? passiveFooterHint(tabCount, cols) : undefined;
   },
 
@@ -389,61 +369,34 @@ export const eventsView = {
     if (!calendar) return;
     switch (state.mode) {
       case 'hub': {
-        const result = state.hubField?.handleKey(key);
-        if (!result?.selected) return;
         const now = new Date();
-        const trans = t();
-        if (result.selected === 'upcoming') {
-          showList(
-            ctx,
-            trans.calendar.next30Days,
-            currentEvents(calendar, now),
-            trans.calendar.noEvents,
-          );
-          return;
+        const trans = t().calendar;
+        switch (key) {
+          case 's':
+            setVimKeysActive(false);
+            state = {
+              mode: 'search',
+              searchField: new TextField({
+                message: trans.searchPrompt,
+                placeholder: trans.searchPlaceholder,
+                allowEmpty: true,
+              }),
+            };
+            return;
+          case 'p':
+            showList(ctx, trans.pastEvents, pastEvents(calendar, now), trans.noPastEvents);
+            return;
+          case 'a':
+            state = { ...state, mode: 'heatmap' };
+            selectHeatmapDay(heatmapRange(now, ctx.size.cols).end);
+            return;
+          case 'c':
+            void subscribe(ctx);
+            return;
         }
-        if (result.selected === 'week' || result.selected === 'month') {
-          const r = result.selected === 'week' ? weekRange(now) : monthRange(now);
-          const title =
-            result.selected === 'week' ? trans.calendar.thisWeek : trans.calendar.thisMonth;
-          showList(
-            ctx,
-            title,
-            calendar.inRange(r.start, r.end),
-            trans.calendar.noEventsInRange,
-            (event) => hasEnded(event, now),
-          );
-          return;
-        }
-        if (result.selected === 'past') {
-          showList(
-            ctx,
-            trans.calendar.pastEvents,
-            pastEvents(calendar, now),
-            trans.calendar.noPastEvents,
-          );
-          return;
-        }
-        if (result.selected === 'subscribe') {
-          void subscribe(ctx);
-          return;
-        }
-        if (result.selected === 'heatmap') {
-          state = { ...state, mode: 'heatmap' };
-          selectHeatmapDay(heatmapRange(now, ctx.size.cols).end);
-          return;
-        }
-        if (result.selected === 'search') {
-          setVimKeysActive(false);
-          state = {
-            mode: 'search',
-            searchField: new TextField({
-              message: t().calendar.searchPrompt,
-              placeholder: t().calendar.searchPlaceholder,
-              allowEmpty: true,
-            }),
-          };
-        }
+        const selected = state.hubField?.handleKey(key).selected;
+        const event = state.events?.find((candidate) => eventKey(candidate) === selected);
+        if (event) showDetail(event);
         return;
       }
       case 'heatmap': {

@@ -2,17 +2,12 @@ import { confirmation } from '../../core/motion.js';
 import type { EventStar } from '../../art/star-map.js';
 import type { CalendarEvent, HeatmapBucket } from '@nbtca/nbtcal';
 import { glyph, type, space } from '../../core/theme.js';
-import { pickIcon } from '../../core/icons.js';
 import { fmt, t } from '../../i18n/index.js';
 import { type ListField, renderListFieldWithContext } from '../fields/list-field.js';
 import { offlineNotice } from '../chrome.js';
 import type { TextField } from '../fields/text-field.js';
-import {
-  renderCountdownBanner,
-  renderEventBriefLines,
-  eventWhen,
-  type Event,
-} from '../../features/calendar.js';
+import { eventWhen, type Event } from '../../features/calendar.js';
+import { renderEventsHub } from './events-hub-render.js';
 import { renderHeatmap } from '../../features/calendar-heatmap.js';
 import { wrapAnsiWithIndent } from '../../core/text.js';
 import { pictureBeside } from '../../core/components/picture.js';
@@ -38,7 +33,8 @@ export interface EventsViewState {
   heatmapBuckets?: HeatmapBucket[];
   heatmapCursor?: string;
   heatmapDay?: Event[];
-  recentEvents?: Event[];
+  /** The coming events the hub lists, in the order of `hubField`. */
+  events?: CalendarEvent[];
   stars?: EventStar[];
   hubField?: ListField;
   listField?: ListField;
@@ -58,12 +54,6 @@ function wrappedIndentedLines(
   style: (value: string) => string,
 ): string[] {
   return wrapAnsiWithIndent(style(label), cols ?? Number.POSITIVE_INFINITY, space.indent);
-}
-
-const EXPANDED_HUB_MIN_BODY_ROWS = 29;
-
-export function hubShowsHeatmap(bodyRows: number, buckets: readonly HeatmapBucket[] = []): boolean {
-  return bodyRows >= EXPANDED_HUB_MIN_BODY_ROWS && buckets.length > 0;
 }
 
 function heatmapLines(
@@ -103,88 +93,13 @@ function heatmapDayLines(state: EventsViewState, cols?: number): string[] {
   ];
 }
 
-function renderHubBody(
-  state: EventsViewState,
-  now: Date,
-  bodyRows: number,
-  cols?: number,
-): string[] {
-  const trans = t();
-  const lines: string[] = [];
-  const rows = Number.isFinite(bodyRows)
-    ? Math.max(0, Math.floor(bodyRows))
-    : Number.POSITIVE_INFINITY;
-  if (state.stale) lines.push(...offlineNotice(cols ?? Number.POSITIVE_INFINITY, state.staleSince));
-  if (state.statusMessage) {
-    lines.push(
-      ...wrapAnsiWithIndent(
-        state.statusAt === undefined
-          ? type.hint(state.statusMessage)
-          : confirmation(state.statusMessage, state.statusAt),
-        cols ?? Number.POSITIVE_INFINITY,
-        space.indent,
-      ),
-      '',
-    );
-  }
-  const banner = renderCountdownBanner(state.nextEvent, now, cols);
-  if (banner) lines.push(...banner.split('\n'), '');
-  const buckets = state.heatmapBuckets;
-  if (buckets && hubShowsHeatmap(bodyRows, buckets))
-    lines.push(...heatmapLines(buckets, now, cols), '');
-  if (state.recentEvents && state.recentEvents.length > 0) {
-    const activityHeading = wrappedIndentedLines(trans.calendar.recentActivity, cols, type.heading);
-    const fieldRows = state.hubField
-      ? state.hubField.render(Number.POSITIVE_INFINITY, cols).length
-      : 0;
-    const collectEventLines = (reservedFieldRows: number): string[] => {
-      const budget = Math.max(
-        0,
-        rows - lines.length - activityHeading.length - 1 - reservedFieldRows,
-      );
-      const collected: string[] = [];
-      for (const event of state.recentEvents ?? []) {
-        const wrapped = renderEventBriefLines(event, now, cols);
-        if (collected.length + wrapped.length > budget) break;
-        collected.push(...wrapped);
-      }
-      return collected;
-    };
-    let eventLines = collectEventLines(fieldRows);
-    if (eventLines.length === 0 && state.hubField && fieldRows > 3) {
-      eventLines = collectEventLines(Math.min(3, rows));
-    }
-    if (eventLines.length > 0) {
-      const spare =
-        rows - lines.length - activityHeading.length - eventLines.length - 1 - fieldRows;
-      const shown = state.recentEvents.slice(0, eventLines.length);
-      const legend =
-        spare >= 1 && shown.some((event) => event.recurring)
-          ? wrappedIndentedLines(
-              fmt(trans.calendar.recurringLegend, { mark: pickIcon('↻', '~') }),
-              cols,
-              type.muted,
-            )
-          : [];
-      lines.push(...activityHeading, ...eventLines, ...legend, '');
-    }
-  } else if (!state.nextEvent) {
-    const fieldRows = state.hubField?.render(Number.POSITIVE_INFINITY, cols).length ?? 0;
-    const notice = [
-      ...emptyStateLines(
-        'calendar',
-        trans.calendar.noEvents,
-        cols,
-        rows - lines.length - fieldRows - 1,
-      ),
-      '',
-    ];
-    lines.push(...notice);
-  }
-  if (state.hubField) {
-    return renderListFieldWithContext(lines, state.hubField, bodyRows, cols);
-  }
-  return lines;
+function statusLines(state: EventsViewState, cols?: number): string[] {
+  if (!state.statusMessage) return [];
+  const message =
+    state.statusAt === undefined
+      ? type.hint(state.statusMessage)
+      : confirmation(state.statusMessage, state.statusAt);
+  return [...wrappedIndentedLines(message, cols, (value) => value), ''];
 }
 
 export function renderEvents(
@@ -201,7 +116,16 @@ export function renderEvents(
     case 'loading':
       return loadingStateLines(trans.calendar.loading, cols, bodyRows);
     case 'hub':
-      return renderHubBody(state, now, bodyRows, cols);
+      return renderEventsHub(
+        {
+          events: state.events ?? [],
+          selected: state.hubField?.selectedIndex ?? 0,
+          notice: [...notice, ...statusLines(state, cols)],
+        },
+        now,
+        bodyRows,
+        cols ?? Number.POSITIVE_INFINITY,
+      );
     case 'heatmap':
       return [
         ...notice,
@@ -248,18 +172,7 @@ export function renderEvents(
               .flatMap((line) => wrappedIndentedLines(line, cols, type.body))
           : wrappedIndentedLines(trans.calendar.noDescription, cols, type.hint)),
         '',
-        ...(state.statusMessage
-          ? [
-              ...wrapAnsiWithIndent(
-                state.statusAt === undefined
-                  ? type.hint(state.statusMessage)
-                  : confirmation(state.statusMessage, state.statusAt),
-                cols ?? Number.POSITIVE_INFINITY,
-                space.indent,
-              ),
-              '',
-            ]
-          : []),
+        ...statusLines(state, cols),
       ];
       const fieldRows = state.detailField?.render(Number.POSITIVE_INFINITY, cols ?? 80).length ?? 0;
       const picture = pictureBeside(

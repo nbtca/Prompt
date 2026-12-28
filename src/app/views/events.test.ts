@@ -132,8 +132,7 @@ describe('eventsView detail screen', () => {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
 
-    eventsView.handleKey('\r', ctx); // hub -> "Upcoming" (first option) -> list
-    eventsView.handleKey('\r', ctx); // list -> select the one event -> detail
+    eventsView.handleKey('\r', ctx);
 
     const out = stripAnsi(eventsView.render(ctx).join('\n'));
     const occurrences = out.split('Hackathon kickoff').length - 1;
@@ -165,7 +164,6 @@ describe('eventsView detail screen', () => {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
 
-    eventsView.handleKey('\r', ctx);
     eventsView.handleKey('\x1b[B', ctx);
     eventsView.handleKey('\r', ctx);
     eventsView.handleKey('\r', ctx);
@@ -183,8 +181,7 @@ describe('eventsView heatmap navigation', () => {
   async function openHeatmap() {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
-    for (let i = 0; i < 5; i++) eventsView.handleKey(DOWN, ctx);
-    eventsView.handleKey('\r', ctx);
+    eventsView.handleKey('a', ctx);
     return ctx;
   }
 
@@ -324,11 +321,11 @@ describe('eventsView navigation', () => {
   it('shows an empty list message on its own line above the back row', async () => {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
-    press(ctx, '\r');
+    press(ctx, 'p');
 
     const lines = screen(ctx);
-    expect(lines.join('\n')).toContain(t().calendar.next30Days);
-    const notice = lines.find((line) => line.includes(t().calendar.noEvents));
+    expect(lines.join('\n')).toContain(t().calendar.pastEvents);
+    const notice = lines.find((line) => line.includes(t().calendar.noPastEvents));
     expect(notice).toBeDefined();
     expect(notice).not.toContain(t().common.back);
     expect(selectedLine(ctx)).toContain(t().common.back);
@@ -337,27 +334,11 @@ describe('eventsView navigation', () => {
   it('says a search found nothing for the query', async () => {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
-    press(ctx, DOWN, DOWN, DOWN, '\r', 'z', 'z', 'z', '\r');
+    press(ctx, 's', 'z', 'z', 'z', '\r');
 
     const out = screen(ctx).join('\n');
     expect(out).toContain('No events match “zzz”');
     expect(out).not.toContain(t().calendar.noEvents);
-  });
-
-  it('marks and dims the events that already ended in this week', async () => {
-    calendarInRange.mockReturnValue([
-      event('Monday talk', '2026-07-13T10:00:00', '2026-07-13T11:00:00'),
-      event('Friday lab', '2026-07-17T10:00:00'),
-    ]);
-    const ctx = fakeCtx();
-    await eventsView.load(ctx);
-    press(ctx, DOWN, '\r');
-
-    const lines = screen(ctx);
-    expect(lines.find((line) => line.includes('Monday talk'))).toContain(t().calendar.endedLabel);
-    expect(lines.find((line) => line.includes('Friday lab'))).not.toContain(
-      t().calendar.endedLabel,
-    );
   });
 
   it('opens on the saved calendar and keeps an open detail when the refresh lands', async () => {
@@ -385,7 +366,7 @@ describe('eventsView navigation', () => {
     calendarInRange.mockReturnValue([event('Talk', '2026-07-16T19:00:00', '2026-07-16T21:00:00')]);
     const ctx = fakeCtx();
     await eventsView.load(ctx);
-    press(ctx, '\r', '\r');
+    press(ctx, '\r');
 
     expect(screen(ctx).join('\n')).toContain('07-16 19:00–21:00');
   });
@@ -404,33 +385,27 @@ describe('eventsView navigation', () => {
     expect(screen(ctx).join('\n')).toContain(t().common.offline);
   });
 
-  it('replaces the activity item with a day-by-day entry when the hub already shows the heatmap', async () => {
+  it('returns from a detail to the same row, on the hub and in a list', async () => {
+    const future = [event('First', '2026-07-16T10:00:00'), event('Second', '2026-07-17T10:00:00')];
+    const past = [
+      event('Older', '2026-05-01T10:00:00', '2026-05-01T11:00:00'),
+      event('Newer', '2026-06-01T10:00:00', '2026-06-01T11:00:00'),
+    ];
+    calendarInRange.mockImplementation((start: Date) =>
+      start < now ? [...past, ...future] : future,
+    );
     const ctx = fakeCtx();
     await eventsView.load(ctx);
-    expect(screen(ctx).join('\n')).toContain(t().calendar.heatmap.title);
-
-    const tall = { ...ctx, size: { rows: 45, cols: 160 }, bodyRows: 40 };
-    const lines = screen(tall);
-    expect(lines.filter((line) => line.includes(t().calendar.heatmap.title))).toHaveLength(1);
-    expect(lines.some((line) => line.includes(t().calendar.heatmap.legendLess))).toBe(true);
-  });
-
-  it('returns from a detail to the same list title and cursor', async () => {
-    calendarInRange.mockReturnValue([
-      event('First', '2026-07-16T10:00:00'),
-      event('Second', '2026-07-17T10:00:00'),
-      event('Third', '2026-07-18T10:00:00'),
-    ]);
-    const ctx = fakeCtx();
-    await eventsView.load(ctx);
-    press(ctx, DOWN, '\r', DOWN, '\r', DOWN, '\r');
-
-    expect(screen(ctx).join('\n')).toContain(t().calendar.thisWeek);
+    press(ctx, DOWN, '\r');
+    expect(eventsView.page()).toBe('detail');
+    expect(eventsView.handleBack()).toBe(true);
     expect(selectedLine(ctx)).toContain('Second');
 
-    press(ctx, '\r');
+    press(ctx, 'p', DOWN, '\r', DOWN, '\r');
+    expect(screen(ctx).join('\n')).toContain(t().calendar.pastEvents);
+    expect(selectedLine(ctx)).toContain('Older');
+
     expect(eventsView.handleBack()).toBe(true);
-    expect(screen(ctx).join('\n')).toContain(t().calendar.thisWeek);
     expect(selectedLine(ctx)).toContain('Second');
   });
 
@@ -438,7 +413,7 @@ describe('eventsView navigation', () => {
     calendarInRange.mockReturnValue([event('Git 工作坊', '2026-07-16T10:00:00')]);
     const roomy = { ...fakeCtx(), size: { rows: 34, cols: 100 }, bodyRows: 28 };
     await eventsView.load(roomy);
-    press(roomy, DOWN, '\r', '\r');
+    press(roomy, '\r');
 
     const titleRow = screen(roomy).findIndex((line) => line.includes('Git 工作坊'));
     const withPicture = screen(roomy)[titleRow] ?? '';
@@ -447,14 +422,6 @@ describe('eventsView navigation', () => {
     const tight = { ...roomy, size: { rows: 12, cols: 100 }, bodyRows: 7 };
     const plain = screen(tight).find((line) => line.includes('Git 工作坊')) ?? '';
     expect(plain.slice(0, plain.indexOf('Git')).trim()).toBe('');
-  });
-
-  it('keeps the selected hub item after Esc from a list', async () => {
-    const ctx = fakeCtx();
-    await eventsView.load(ctx);
-    press(ctx, DOWN, DOWN, '\r');
-    expect(eventsView.handleBack()).toBe(true);
-    expect(selectedLine(ctx)).toContain(t().calendar.thisMonth);
   });
 
   it('lists the past year of finished events, most recent first', async () => {
@@ -466,7 +433,7 @@ describe('eventsView navigation', () => {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
     calendarInRange.mockClear();
-    press(ctx, DOWN, DOWN, DOWN, DOWN, '\r');
+    press(ctx, 'p');
 
     const [start, end] = calendarInRange.mock.calls[0] as [Date, Date];
     expect(Math.round((end.getTime() - start.getTime()) / 86_400_000)).toBe(365);
@@ -483,7 +450,7 @@ describe('eventsView navigation', () => {
     const ctx = fakeCtx();
     await eventsView.load(ctx);
     calendarInRange.mockClear();
-    press(ctx, DOWN, DOWN, DOWN, '\r', 'm', 'e', 'e', 't', 'u', 'p', '\r');
+    press(ctx, 's', 'm', 'e', 'e', 't', 'u', 'p', '\r');
 
     const [start, end] = calendarInRange.mock.calls[0] as [Date, Date];
     expect(start.getTime()).toBeLessThan(now.getTime() - 360 * 86_400_000);
@@ -505,24 +472,12 @@ describe('eventsView navigation', () => {
     ]);
     const ctx = fakeCtx();
     await eventsView.load(ctx);
-    press(ctx, '\r');
+    press(ctx, 's', 'y', '\r');
 
     const lines = screen(ctx);
     const allDay = lines.find((line) => line.includes('Open day')) ?? '';
     const timed = lines.find((line) => line.includes('Weekly sync')) ?? '';
     expect(timed).toContain('Weekly sync ↻');
     expect(allDay.indexOf('Open day')).toBe(timed.indexOf('Weekly sync'));
-  });
-
-  it('caps the coming-up block on the hub to five events', async () => {
-    calendarInRange.mockReturnValue(
-      Array.from({ length: 8 }, (_, i) => event(`Event ${i}`, `2026-07-2${i}T10:00:00`)),
-    );
-    const ctx = { ...fakeCtx(), size: { rows: 40, cols: 100 }, bodyRows: 35 };
-    await eventsView.load(ctx);
-
-    const out = screen(ctx).join('\n');
-    expect(out).toContain('Event 4');
-    expect(out).not.toContain('Event 5');
   });
 });

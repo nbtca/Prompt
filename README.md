@@ -48,12 +48,14 @@ a term recap near the end of term, and `y` for a year in review that adds up
 every term of the calendar year. `nbtca recap` opens the year in review
 directly.
 
-**Follow the club.** Events counts down to the next event and has week, month,
-search, and history views, plus a one-year activity heatmap. Choose 订阅到日历
-to subscribe to `webcal://ical.nbtca.space`, and your calendar app keeps the
-club calendar current by itself.
+**Follow the club.** Events lists what is coming up in the next 30 days and
+counts down to the next event. In a wide window, the selected event's details
+show beside the list. Press `s` to search, `p` for past events, and `a` for a
+one-year activity heatmap. Press `c` to subscribe to
+`webcal://ical.nbtca.space`, and your calendar app keeps the club calendar
+current by itself.
 
-![Events: the countdown, a one-year heatmap, and the upcoming list](.github/screenshots/events.webp)
+![Events: the upcoming list, the selected event's details, and a star map of the past year](.github/screenshots/events.webp)
 
 **Read the knowledge base.** Docs opens the club's guides in a reader set for
 long Chinese and English text, with platform labels on every code block. It

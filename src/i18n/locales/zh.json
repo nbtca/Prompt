@@ -119,7 +119,6 @@
       "title": "近一年活跃度",
       "legendLess": "少",
       "legendMore": "多",
-      "inspect": "逐日查看活跃度",
       "dayCount": "{date} · {count} 场活动",
       "dayEmpty": "这一天没有活动"
     },
@@ -143,12 +142,8 @@
     "next": "下一场",
     "recentActivity": "近期安排",
     "moreEvents": "还有 {count} 项",
-    "browse": "浏览",
-    "next30Days": "近 30 天",
     "inPrefix": "还有",
     "startingNow": "即将开始",
-    "thisWeek": "本周",
-    "thisMonth": "本月",
     "search": "搜索",
     "searchPrompt": "搜索活动",
     "searchPlaceholder": "输入关键词",
@@ -159,7 +154,6 @@
     "exportError": "无法写入 .ics 文件",
     "recurringLabel": "循环",
     "searchNoResultsFor": "没有找到与“{query}”相关的活动",
-    "noEventsInRange": "这段时间没有活动安排",
     "endedLabel": "已结束",
     "duration": {
       "days": "{days} 天 {hours} 小时",
@@ -168,7 +162,6 @@
     },
     "offlineError": "无法获取活动日历，可能是网络没有连接。",
     "retry": "重试",
-    "recurringLegend": "{mark} 循环活动",
     "helpHeatmapMove": "逐日 / 逐周移动",
     "helpHeatmapOpen": "查看当天活动"
   },
